@@ -79,7 +79,7 @@ migration or rearchitecting.
 ## Prerequisites
 
 - **Node.js 20+** — `node --version`
-- **Wrangler CLI** — `npm install -g wrangler` then `wrangler login`
+- **Wrangler CLI** — `npx wrangler login` (no global install needed — `wrangler` is a project devDependency)
 - **Cloudflare account** — free tier is sufficient
 - **Google Cloud account** — for OAuth credentials
 
@@ -135,7 +135,7 @@ After making all changes, show me a summary of every file that was modified.
 | `app_db` | D1 binding name — replace hyphens with underscores |
 | `app_session` | session cookie name (e.g. `myapp_session`) |
 | `app_authed` | auth indicator cookie name (e.g. `myapp_authed`) |
-| `REPLACE_DB_ID` | the UUID from `wrangler d1 create` output |
+| `REPLACE_DB_ID` | the UUID from `npx wrangler d1 create` output |
 
 Files that need updating:
 - `nuxt.config.ts` — app meta, cookie names
@@ -146,25 +146,34 @@ Files that need updating:
 - `components/AppNav.vue`, `components/AppFooter.vue` — display name
 - `pages/about.vue`, `pages/index.vue` — content placeholders
 
-### 3. Create the Cloudflare D1 database
+### 3. Configure `wrangler.toml`
 
-```bash
-wrangler d1 create app-db
-```
-
-Copy the `database_id` UUID from the output — you'll need it in the next step.
-
-### 4. Configure `wrangler.toml`
+> **Important:** Wrangler validates `wrangler.toml` on every command — including `d1 create`.
+> You must set a valid Worker name before running any `npx wrangler` commands.
 
 ```bash
 cp wrangler.toml.example wrangler.toml
 ```
 
-Edit `wrangler.toml` and fill in only these two values:
-- `name` — a valid Worker slug (lowercase, hyphens only, e.g. `my-app`)
-- `database_id` — the UUID from step 3
+Open `wrangler.toml` and set the Worker name — this is the only field you must change now:
 
-The `database_name = "app-db"` is already set and matches the scripts. Remove the `[[routes]]` section if you don't have a custom domain yet.
+```toml
+name = "my-app"   # lowercase letters, numbers, and hyphens only
+```
+
+Remove the `[[routes]]` section if you don't have a custom domain yet. Leave everything else as-is.
+
+### 4. Create the Cloudflare D1 database
+
+```bash
+npx wrangler d1 create app-db
+```
+
+Copy the `database_id` UUID from the output and paste it into `wrangler.toml`:
+
+```toml
+database_id = "paste-uuid-here"
+```
 
 ### 5. Set up Google OAuth
 
@@ -227,9 +236,9 @@ Restart the dev server. You'll see an **Admin** link in the nav.
 ### Step 1: Set production secrets
 
 ```bash
-wrangler secret put NUXT_GOOGLE_CLIENT_ID
-wrangler secret put NUXT_GOOGLE_CLIENT_SECRET
-wrangler secret put NUXT_SESSION_SECRET
+npx wrangler secret put NUXT_GOOGLE_CLIENT_ID
+npx wrangler secret put NUXT_GOOGLE_CLIENT_SECRET
+npx wrangler secret put NUXT_SESSION_SECRET
 ```
 
 ### Step 2: Apply migrations to production
@@ -249,7 +258,7 @@ npm run deploy
 Visit your production URL. Sign in with Google. Run `npm run db:set-admin -- your@email.com` then re-run `npm run db:migrate:remote` is not needed — `db:set-admin` operates on local. For production admin promotion:
 
 ```bash
-wrangler d1 execute YOUR_DB_NAME --remote --command "UPDATE users SET role = 'admin' WHERE email = 'your@email.com'"
+npx wrangler d1 execute app-db --remote --command "UPDATE users SET role = 'admin' WHERE email = 'your@email.com'"
 ```
 
 ---
