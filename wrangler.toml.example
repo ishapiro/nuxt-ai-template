@@ -1,0 +1,55 @@
+# Copy this file to wrangler.toml and fill in the REPLACE_* values.
+# wrangler.toml is gitignored — never commit it with real values.
+
+# REPLACE_APP_NAME: short slug, lowercase, hyphens only (e.g. "my-app")
+name = "REPLACE_APP_NAME"
+main = ".output/server/index.mjs"
+compatibility_date = "2025-01-20"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = true
+
+# REPLACE_YOUR_DOMAIN: your production domain (e.g. "myapp.example.com")
+# Remove this section entirely if you don't have a custom domain yet.
+[[routes]]
+pattern = "REPLACE_YOUR_DOMAIN"
+custom_domain = true
+
+[assets]
+directory = ".output/public"
+
+# D1 Database
+# After running `wrangler d1 create REPLACE_DB_NAME`, paste the database_id here.
+[[d1_databases]]
+binding = "app_db"
+database_name = "REPLACE_DB_NAME"
+database_id = "REPLACE_DB_ID"
+
+# R2 Object Storage (uncomment when you need file storage)
+# [[r2_buckets]]
+# binding = "app_bucket"
+# bucket_name = "REPLACE_BUCKET_NAME"
+
+[observability]
+enabled = true
+
+[observability.logs]
+enabled = true
+invocation_logs = true
+
+# ─── Test environment ─────────────────────────────────────────────────────────
+# Run with: wrangler dev --env test --port 8788 --local
+# Before first use: wrangler d1 create REPLACE_TEST_DB_NAME (capture the ID below)
+# [env.test]
+# name = "REPLACE_APP_NAME-test"
+# main = ".output/server/index.mjs"
+#
+# [env.test.assets]
+# directory = ".output/public"
+#
+# [[env.test.d1_databases]]
+# binding = "app_db"
+# database_name = "REPLACE_TEST_DB_NAME"
+# database_id = "REPLACE_TEST_DB_ID"
+#
+# [env.test.vars]
+# NUXT_APP_ENV = "test"

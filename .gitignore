@@ -1,0 +1,35 @@
+# Nuxt build output
+.nuxt/
+.output/
+dist/
+
+# Wrangler local state (D1, KV, R2)
+.wrangler/
+
+# Environment variables — never commit secrets
+.dev.vars
+.env
+.env.*
+!.env.example
+
+# Drizzle local Studio SQLite
+.data/
+
+# Node modules
+node_modules/
+
+# Build logs
+dev.log
+*.log
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Editor
+.vscode/
+*.swp
+*.swo
+
+# TypeScript build info
+*.tsbuildinfo

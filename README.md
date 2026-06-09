@@ -1,0 +1,333 @@
+# Nuxt + Cloudflare Application Template
+
+A production-ready starter template for building web applications on Nuxt 4 + Cloudflare Workers.
+Includes Google OAuth authentication, D1 database with Drizzle ORM, Tailwind CSS, and a full
+deployment pipeline via Wrangler.
+
+**What you get out of the box:**
+- Sticky header/nav with logo, Home, About, and Sign In / Sign Out
+- Responsive mobile hamburger menu
+- Footer with copyright and nav links
+- `/about` page linked from the nav (replace with your content)
+- Google OAuth sign-in
+- JWT session management
+- D1 database with a `users` table
+- Idempotent migration runner (local + remote)
+- Full `npm run` script suite for DB management and deployment
+
+---
+
+## Prerequisites
+
+- **Node.js 20+** — `node --version`
+- **Wrangler CLI** — `npm install -g wrangler` then `wrangler login`
+- **Cloudflare account** — free tier is sufficient
+- **Google Cloud account** — for OAuth credentials
+
+---
+
+## Quick Start
+
+### 1. Clone and install
+
+```bash
+git clone https://github.com/YOUR_ORG/YOUR_REPO.git my-app
+cd my-app
+npm install
+```
+
+### 2. Rename the app
+
+Do a project-wide find-and-replace for these placeholder strings:
+
+| Placeholder | Replace with |
+|---|---|
+| `REPLACE_APP_NAME` | your app slug (e.g. `my-app`) |
+| `REPLACE_APP_DESCRIPTION` | one-sentence description |
+| `App Name` | your display name (e.g. `My App`) |
+| `app-db` | your D1 database name (e.g. `my-app-db`) |
+| `app_db` | D1 binding name — keep lowercase underscores |
+| `app_session` | session cookie name (e.g. `myapp_session`) |
+| `app_authed` | auth indicator cookie name (e.g. `myapp_authed`) |
+
+Files that need updating:
+- `nuxt.config.ts` — app meta, cookie names
+- `wrangler.toml` (from `wrangler.toml.example`) — name, domain, DB
+- `package.json` — `db:tables` and `db:users` scripts
+- `scripts/db-migrate.mjs`, `scripts/db-set-admin.sh`, `scripts/db-backup.mjs`, `scripts/db-restore.mjs` — database name
+- `server/utils/db/index.ts` — D1 binding name (`app_db`)
+- `components/AppNav.vue`, `components/AppFooter.vue` — display name
+- `pages/about.vue`, `pages/index.vue` — content placeholders
+
+### 3. Create the Cloudflare D1 database
+
+```bash
+wrangler d1 create my-app-db
+```
+
+Copy the `database_id` from the output — you'll need it in step 4.
+
+### 4. Configure `wrangler.toml`
+
+```bash
+cp wrangler.toml.example wrangler.toml
+```
+
+Edit `wrangler.toml` and fill in:
+- `name` — your app slug
+- `pattern` — your domain (or remove the `[[routes]]` section if you don't have one yet)
+- `database_name` — the name you used in step 3
+- `database_id` — the ID from step 3
+
+### 5. Set up Google OAuth
+
+1. Go to [Google Cloud Console](https://console.cloud.google.com/) → **APIs & Services** → **Credentials**
+2. Click **Create Credentials** → **OAuth 2.0 Client ID** → **Web application**
+3. Add these **Authorized Redirect URIs**:
+   ```
+   http://localhost:8787/api/auth/callback
+   https://YOUR_DOMAIN/api/auth/callback
+   ```
+4. Copy the **Client ID** and **Client Secret**
+
+### 6. Configure local environment
+
+```bash
+cp .dev.vars.example .dev.vars
+```
+
+Edit `.dev.vars`:
+```
+NUXT_GOOGLE_CLIENT_ID=your-client-id-here
+NUXT_GOOGLE_CLIENT_SECRET=your-client-secret-here
+NUXT_SESSION_SECRET=   # generate with: openssl rand -hex 32
+NUXT_APP_ENV=development
+```
+
+### 7. Run database migrations
+
+```bash
+npm run db:migrate
+```
+
+This creates the `users` table in your local D1 database.
+
+### 8. Start the development server
+
+```bash
+npm run dev
+```
+
+Open `http://localhost:8787`. You should see:
+- A sticky header with **App Name**, **Home**, **About**, and a **Sign in** button
+- An `/about` page with placeholder content
+- A footer with copyright and nav links
+
+### 9. Make your first user an admin
+
+Sign in with Google, then:
+
+```bash
+npm run db:set-admin -- your@email.com
+```
+
+Restart the dev server. You'll see an **Admin** link in the nav.
+
+---
+
+## Deploying to Production
+
+### Step 1: Set production secrets
+
+```bash
+wrangler secret put NUXT_GOOGLE_CLIENT_ID
+wrangler secret put NUXT_GOOGLE_CLIENT_SECRET
+wrangler secret put NUXT_SESSION_SECRET
+```
+
+### Step 2: Apply migrations to production
+
+```bash
+npm run db:migrate:remote
+```
+
+### Step 3: Deploy
+
+```bash
+npm run deploy
+```
+
+### Step 4: Verify
+
+Visit your production URL. Sign in with Google. Run `npm run db:set-admin -- your@email.com` then re-run `npm run db:migrate:remote` is not needed — `db:set-admin` operates on local. For production admin promotion:
+
+```bash
+wrangler d1 execute YOUR_DB_NAME --remote --command "UPDATE users SET role = 'admin' WHERE email = 'your@email.com'"
+```
+
+---
+
+## Customizing
+
+### Replacing placeholder content
+
+| File | What to change |
+|---|---|
+| `pages/index.vue` | Home page headline, value proposition, feature cards |
+| `pages/about.vue` | About page content |
+| `components/AppNav.vue` | Logo, app name, nav links |
+| `components/AppFooter.vue` | App name, tagline, footer links |
+
+### Adding a new page
+
+Create `pages/my-page.vue`:
+
+```vue
+<template>
+  <div class="mx-auto max-w-wide py-12 px-4">
+    <h1 class="text-3xl font-bold text-slate-900">My Page</h1>
+  </div>
+</template>
+
+<script setup lang="ts">
+useHead({ title: 'My Page — App Name' })
+</script>
+```
+
+Add it to the nav in `components/AppNav.vue` by adding a `<NuxtLink to="/my-page">` in both the desktop and mobile nav sections.
+
+### Adding a protected page
+
+```vue
+<script setup lang="ts">
+definePageMeta({ middleware: ['auth'] })
+
+// server: false is required on protected pages
+const { data } = useFetch('/api/my-data', { key: 'my-data', server: false })
+</script>
+```
+
+### Adding an admin-only page
+
+```vue
+<script setup lang="ts">
+definePageMeta({ middleware: ['auth', 'admin'] })
+</script>
+```
+
+### Adding a new database table
+
+1. Edit `server/utils/db/schema.ts` — add your table using Drizzle's schema builders
+2. Generate the SQL migration:
+   ```bash
+   npm run db:generate
+   ```
+3. Open the generated file in `drizzle/migrations/` and append the tracking INSERT:
+   ```sql
+   INSERT INTO __drizzle_migrations (hash, created_at)
+   SELECT '000N_Short_Description', (unixepoch() * 1000)
+   WHERE NOT EXISTS (
+     SELECT 1 FROM __drizzle_migrations WHERE hash = '000N_Short_Description'
+   );
+   ```
+4. Apply it:
+   ```bash
+   npm run db:migrate:both
+   ```
+
+### Adding R2 object storage
+
+Uncomment the R2 section in `wrangler.toml`, create the bucket:
+
+```bash
+wrangler r2 bucket create my-app-bucket
+```
+
+Then access it in server routes via `event.context.cloudflare.env.app_bucket`.
+
+---
+
+## npm Script Reference
+
+| Script | Description |
+|---|---|
+| `npm run dev` | Check port → migrate → build → start Wrangler dev server |
+| `npm run build` | Production build only (no server start) |
+| `npm run preview` | Start Wrangler dev against existing `.output/` |
+| `npm run deploy` | Build and deploy to Cloudflare Workers |
+| `npm run db:generate` | Generate SQL migration files from schema changes |
+| `npm run db:migrate` | Apply pending migrations to local D1 |
+| `npm run db:migrate:remote` | Apply pending migrations to production D1 |
+| `npm run db:migrate:both` | Apply pending migrations to both local and production |
+| `npm run db:backup` | Export local D1 data to `db-backups/` |
+| `npm run db:backup:remote` | Export production D1 data to `db-backups/` |
+| `npm run db:restore` | Restore from a SQL backup file |
+| `npm run db:set-admin` | Promote a user to admin by email (local DB) |
+| `npm run db:studio` | Open Drizzle Studio GUI (requires DRIZZLE_DB_URL) |
+| `npm run db:tables` | List tables in local D1 |
+| `npm run db:users` | List users in local D1 |
+
+---
+
+## Project Structure
+
+```
+├── assets/css/main.css       # Tailwind directives + global base styles
+├── CLAUDE.md                 # AI coding instructions (read before writing code)
+├── components/
+│   ├── AppNav.vue            # Header navigation
+│   └── AppFooter.vue         # Footer
+├── drizzle/migrations/       # SQL migration files
+├── layouts/default.vue       # AppNav + main slot + AppFooter
+├── middleware/
+│   ├── auth.ts               # Requires signed-in user
+│   └── admin.ts              # Requires admin role
+├── pages/
+│   ├── about.vue             # About page (replace content)
+│   ├── index.vue             # Home/landing page (replace content)
+│   └── login.vue             # Google OAuth sign-in
+├── scripts/                  # DB management and dev utilities
+├── server/
+│   ├── api/auth/             # OAuth flow + session endpoints
+│   ├── api/health.get.ts     # DB liveness check
+│   └── utils/                # auth, session, db helpers
+├── .dev.vars.example         # Environment variable template
+├── nuxt.config.ts            # Nuxt configuration
+├── tailwind.config.ts        # Tailwind + typography plugin
+└── wrangler.toml.example     # Cloudflare Workers configuration template
+```
+
+---
+
+## Architecture Notes
+
+**Auth flow:**
+1. User clicks "Sign in" → `/api/auth/google` → Google OAuth consent screen
+2. Google redirects to `/api/auth/callback` with an authorization code
+3. Server exchanges code for access token, fetches Google profile
+4. Server upserts user in D1, creates a JWT, sets `app_session` (httpOnly) + `app_authed` cookies
+5. User is redirected to `/` or the original destination
+
+**Session flow:**
+- `AppNav.vue` and `AppFooter.vue` call `useFetch('/api/auth/session')` on mount
+- The session endpoint reads the JWT cookie, verifies it, and returns the user object
+- All protected pages share the `app-nav-session` cache key to avoid redundant requests
+
+**Why non-global middleware:**
+- Cloudflare Workers with `custom_domain = true` in `wrangler.toml` causes SSR sub-requests (from `useFetch`) to resolve to the custom domain even on localhost, hitting the production Worker. Non-global middleware + `server: false` runs only client-side, avoiding this.
+
+---
+
+## Troubleshooting
+
+**`port 8787 is already in use`** — Another Wrangler instance is running. Find and stop it: `lsof -i :8787`.
+
+**`D1 binding app_db not available`** — Check that `binding = "app_db"` in your `wrangler.toml` matches the binding name in `server/utils/db/index.ts`.
+
+**OAuth `redirect_uri_mismatch`** — The redirect URI in Google Cloud Console must exactly match `http://localhost:8787/api/auth/callback`. Check for trailing slashes.
+
+**Session not persisting** — Make sure `NUXT_SESSION_SECRET` is set in `.dev.vars` and is the same value on every restart.
+
+**Build warning: "Duplicated imports useAppConfig"** — This is a known Nuxt 4 + Cloudflare quirk. It's filtered in `nuxt.config.ts` and is safe to ignore.
+
+**`postinstall` fails** — If `@cloudflare/unenv-preset` is not installed yet, the patch script will fail silently. Run `npm install` again after the initial install completes.
