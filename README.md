@@ -38,7 +38,34 @@ npm install
 
 ### 2. Rename the app
 
-Do a project-wide find-and-replace for these placeholder strings:
+**Option A — AI prompt (fastest)**
+
+Paste the following prompt into Claude Code (or any AI coding assistant) with your values filled in:
+
+```
+Rename this app using these values:
+- App slug (used in wrangler.toml name, db name, npm scripts): MY_APP_SLUG
+- Display name (shown in nav and footer): My App Display Name
+- One-sentence description (for meta tags): A short description of what this app does.
+- D1 database name (used in wrangler.toml and scripts): my-app-db
+- Production domain (used in wrangler.toml routes): myapp.example.com
+
+Do a precise find-and-replace across all project files:
+- Replace `REPLACE_APP_NAME` with the app slug
+- Replace `REPLACE_APP_DESCRIPTION` with the description
+- Replace `App Name` with the display name (in .vue files and README only — not in identifiers)
+- Replace `app-db` with the D1 database name (in scripts and package.json)
+- Replace `app_db` with the D1 binding name derived from the database name (replace hyphens with underscores)
+- Replace `app_session` with a session cookie name derived from the app slug (e.g. myapp_session)
+- Replace `app_authed` with an auth indicator cookie name derived from the app slug (e.g. myapp_authed)
+- Replace `REPLACE_YOUR_DOMAIN` with the production domain
+- In README.md, replace the git clone URL placeholder with the actual repo URL if known
+
+Do not rename TypeScript identifiers, function names, or binding variables beyond the binding name substitution above.
+After making all changes, show me a summary of every file that was modified.
+```
+
+**Option B — Manual find-and-replace**
 
 | Placeholder | Replace with |
 |---|---|
@@ -46,9 +73,10 @@ Do a project-wide find-and-replace for these placeholder strings:
 | `REPLACE_APP_DESCRIPTION` | one-sentence description |
 | `App Name` | your display name (e.g. `My App`) |
 | `app-db` | your D1 database name (e.g. `my-app-db`) |
-| `app_db` | D1 binding name — keep lowercase underscores |
+| `app_db` | D1 binding name — replace hyphens with underscores |
 | `app_session` | session cookie name (e.g. `myapp_session`) |
 | `app_authed` | auth indicator cookie name (e.g. `myapp_authed`) |
+| `REPLACE_DB_ID` | the UUID from `wrangler d1 create` output |
 
 Files that need updating:
 - `nuxt.config.ts` — app meta, cookie names
@@ -62,10 +90,10 @@ Files that need updating:
 ### 3. Create the Cloudflare D1 database
 
 ```bash
-wrangler d1 create my-app-db
+wrangler d1 create app-db
 ```
 
-Copy the `database_id` from the output — you'll need it in step 4.
+Copy the `database_id` UUID from the output — you'll need it in the next step.
 
 ### 4. Configure `wrangler.toml`
 
@@ -73,11 +101,11 @@ Copy the `database_id` from the output — you'll need it in step 4.
 cp wrangler.toml.example wrangler.toml
 ```
 
-Edit `wrangler.toml` and fill in:
-- `name` — your app slug
-- `pattern` — your domain (or remove the `[[routes]]` section if you don't have one yet)
-- `database_name` — the name you used in step 3
-- `database_id` — the ID from step 3
+Edit `wrangler.toml` and fill in only these two values:
+- `name` — a valid Worker slug (lowercase, hyphens only, e.g. `my-app`)
+- `database_id` — the UUID from step 3
+
+The `database_name = "app-db"` is already set and matches the scripts. Remove the `[[routes]]` section if you don't have a custom domain yet.
 
 ### 5. Set up Google OAuth
 

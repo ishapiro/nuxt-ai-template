@@ -18,10 +18,10 @@ custom_domain = true
 directory = ".output/public"
 
 # D1 Database
-# After running `wrangler d1 create REPLACE_DB_NAME`, paste the database_id here.
+# After running `wrangler d1 create app-db`, paste the database_id here.
 [[d1_databases]]
 binding = "app_db"
-database_name = "REPLACE_DB_NAME"
+database_name = "app-db"
 database_id = "REPLACE_DB_ID"
 
 # R2 Object Storage (uncomment when you need file storage)
@@ -38,7 +38,7 @@ invocation_logs = true
 
 # ─── Test environment ─────────────────────────────────────────────────────────
 # Run with: wrangler dev --env test --port 8788 --local
-# Before first use: wrangler d1 create REPLACE_TEST_DB_NAME (capture the ID below)
+# Before first use: wrangler d1 create app-db-test (capture the ID below)
 # [env.test]
 # name = "REPLACE_APP_NAME-test"
 # main = ".output/server/index.mjs"
@@ -48,7 +48,7 @@ invocation_logs = true
 #
 # [[env.test.d1_databases]]
 # binding = "app_db"
-# database_name = "REPLACE_TEST_DB_NAME"
+# database_name = "app-db-test"
 # database_id = "REPLACE_TEST_DB_ID"
 #
 # [env.test.vars]
