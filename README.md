@@ -92,8 +92,15 @@ migration or rearchitecting.
 ```bash
 git clone https://github.com/ishapiro/nuxt-ai-template.git my-app
 cd my-app
+git remote remove origin
 npm install
 ```
+
+> **Important:** `git remote remove origin` detaches your copy from the template repository so you
+> can't accidentally push changes back to it. Point git at your own repo once you've created one:
+> ```bash
+> git remote add origin https://github.com/YOUR_USERNAME/YOUR_REPO.git
+> ```
 
 ### 2. Rename the app
 
@@ -248,6 +255,10 @@ npm run db:migrate:remote
 ```
 
 ### Step 3: Deploy
+
+> **Important:** Always run `npm run db:migrate:remote` before deploying. The deploy command builds
+> and pushes your Worker code but does **not** apply database migrations — if your code expects
+> a schema change that hasn't been applied yet, production will break.
 
 ```bash
 npm run deploy
