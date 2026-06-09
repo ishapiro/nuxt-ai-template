@@ -4,6 +4,10 @@ A production-ready starter template for building web applications on Nuxt 4 + Cl
 Includes Google OAuth authentication, D1 database with Drizzle ORM, Tailwind CSS, and a full
 deployment pipeline via Wrangler.
 
+> **Free and open source.** This template is provided free of charge, without warranty of any kind,
+> by [Cogitations, LLC](https://cogitations.com) as a service to the developer community.
+> Licensed under the [MIT License](LICENSE). Use it, fork it, build something great.
+
 **What you get out of the box:**
 - Sticky header/nav with logo, Home, About, and Sign In / Sign Out
 - Responsive mobile hamburger menu
@@ -14,6 +18,61 @@ deployment pipeline via Wrangler.
 - D1 database with a `users` table
 - Idempotent migration runner (local + remote)
 - Full `npm run` script suite for DB management and deployment
+
+---
+
+## Why Nuxt + Cloudflare?
+
+### Cloudflare Workers
+
+Cloudflare Workers runs your server code at the edge — in data centers physically close to each
+user, rather than in a single region. This means lower latency, no cold starts, and genuinely
+global availability without any infrastructure management on your part.
+
+**Practical advantages:**
+
+- **Free tier is generous.** 100,000 requests per day at no cost. D1 database includes 5 GB
+  storage and 25 million row reads per day on the free plan.
+- **No servers to manage.** No EC2 instances, no Kubernetes, no auto-scaling groups. Deploy with
+  a single command and Cloudflare handles everything.
+- **Edge-native services.** D1 (SQLite database), R2 (object storage), KV (key-value store), and
+  Queues are all first-party Cloudflare services that integrate directly into Workers with zero
+  network hops.
+- **Built-in DDoS protection and CDN.** Static assets are served from Cloudflare's CDN
+  automatically. Your Worker sits behind Cloudflare's global network by default.
+- **Wrangler CLI.** Local development runs an actual Workers-compatible runtime (Miniflare),
+  so what works locally works in production — no surprises at deploy time.
+- **Cost predictability.** Pricing is per-request, not per-hour. Idle apps cost nothing.
+
+### Nuxt 4
+
+Nuxt is a full-stack framework built on Vue 3 that handles routing, server-side rendering,
+API routes, and build tooling in a single cohesive package. It outputs a Cloudflare Workers-compatible
+bundle with a single config flag.
+
+**Practical advantages:**
+
+- **File-based routing.** Drop a file in `pages/` and it becomes a route. No router config.
+- **Unified server + client code.** API routes (`server/api/`), middleware, and Vue pages live in
+  the same repo and share TypeScript types.
+- **SSR with smart hydration.** Pages render on the server for fast first loads and good SEO,
+  then hydrate on the client for full interactivity — with no extra configuration.
+- **`useFetch` with SSR caching.** Data fetched during SSR is automatically serialized and
+  reused on the client, eliminating duplicate requests.
+- **Auto-imports.** Vue composables, Nuxt utilities, and your own composables are available
+  everywhere without import statements — keeping component files short and readable.
+- **Tailwind integration.** `@nuxtjs/tailwindcss` wires up Tailwind with zero config, with
+  content scanning and hot-reload included.
+- **TypeScript first.** Full type safety from database schema through API responses to Vue
+  component props — with Nuxt's auto-generated `.nuxt/tsconfig.json` keeping everything in sync.
+
+### The Combination
+
+The Nuxt + Cloudflare pairing is particularly well-suited for early-stage products and solo
+developers. You get a production-grade deployment with authentication, a relational database,
+file storage, and a CDN for less than the cost of a single DigitalOcean droplet — and in many
+cases, for free. As your app grows, Cloudflare's infrastructure scales with it without any
+migration or rearchitecting.
 
 ---
 
@@ -31,7 +90,7 @@ deployment pipeline via Wrangler.
 ### 1. Clone and install
 
 ```bash
-git clone https://github.com/YOUR_ORG/YOUR_REPO.git my-app
+git clone https://github.com/ishapiro/nuxt-ai-template.git my-app
 cd my-app
 npm install
 ```
