@@ -23,9 +23,13 @@ export default defineNuxtConfig({
   },
   css: ['~/assets/css/main.css'],
   runtimeConfig: {
-    // Optional: set via NUXT_OAUTH_REDIRECT_ORIGIN when using a tunnel or non-standard origin.
-    // Example (local dev behind tunnel): http://localhost:8787
-    // Leave blank in production — the origin is derived from the incoming request.
+    // The app's canonical origin for Google OAuth redirect_uri construction.
+    // Set via NUXT_OAUTH_REDIRECT_ORIGIN in .dev.vars (local) and in wrangler.toml's
+    // [vars] block (production). Required whenever [[routes]] uses custom_domain = true
+    // (the default production pattern in wrangler.toml.example) — without it,
+    // getRequestURL(event).origin resolves to the wrong host/scheme and Google OAuth
+    // fails with redirect_uri_mismatch. If you removed [[routes]]/[vars] because you
+    // have no custom domain, this can be left blank.
     oauthRedirectOrigin: '',
     googleClientId: '',
     googleClientSecret: '',

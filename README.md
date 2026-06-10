@@ -168,7 +168,11 @@ Open `wrangler.toml` and set the Worker name — this is the only field you must
 name = "my-app"   # lowercase letters, numbers, and hyphens only
 ```
 
-Remove the `[[routes]]` section if you don't have a custom domain yet. Leave everything else as-is.
+Remove the `[[routes]]` section if you don't have a custom domain yet — and remove the `[vars]`
+section with `NUXT_OAUTH_REDIRECT_ORIGIN` along with it (see the comment above `[vars]` in
+`wrangler.toml`). If you keep `[[routes]]` with `custom_domain = true`, set
+`NUXT_OAUTH_REDIRECT_ORIGIN` in `[vars]` to `https://YOUR_DOMAIN` (this should already be filled
+in from the rename step). Leave everything else as-is.
 
 ### 4. Create the Cloudflare D1 database
 
@@ -204,8 +208,13 @@ Edit `.dev.vars`:
 NUXT_GOOGLE_CLIENT_ID=your-client-id-here
 NUXT_GOOGLE_CLIENT_SECRET=your-client-secret-here
 NUXT_SESSION_SECRET=   # generate with: openssl rand -hex 32
+NUXT_OAUTH_REDIRECT_ORIGIN=http://localhost:8787
 NUXT_APP_ENV=development
 ```
+
+`NUXT_OAUTH_REDIRECT_ORIGIN` is pre-filled in `.dev.vars.example` and should normally be left as
+`http://localhost:8787` — it ensures the local Google OAuth callback URL is correct even though
+`wrangler.toml` is configured with `custom_domain = true` for production (see Troubleshooting).
 
 ### 7. Run database migrations
 
@@ -423,6 +432,14 @@ Then access it in server routes via `event.context.cloudflare.env.app_bucket`.
 **Why non-global middleware:**
 - Cloudflare Workers with `custom_domain = true` in `wrangler.toml` causes SSR sub-requests (from `useFetch`) to resolve to the custom domain even on localhost, hitting the production Worker. Non-global middleware + `server: false` runs only client-side, avoiding this.
 
+**Why `NUXT_OAUTH_REDIRECT_ORIGIN`:**
+- The same `custom_domain = true` quirk that affects SSR sub-requests (above) also affects
+  `getRequestURL(event).origin` in OAuth handlers: locally it resolves to the production custom
+  domain instead of `localhost:8787`, and in production it resolves with `http://` instead of
+  `https://`. Both produce a `redirect_uri` that Google rejects. `NUXT_OAUTH_REDIRECT_ORIGIN`
+  (set in `.dev.vars` for local, and in `wrangler.toml`'s `[vars]` for production) overrides the
+  derived origin so the redirect URI always matches what's registered in Google Cloud Console.
+
 ---
 
 ## Troubleshooting
@@ -431,7 +448,17 @@ Then access it in server routes via `event.context.cloudflare.env.app_bucket`.
 
 **`D1 binding app_db not available`** — Check that `binding = "app_db"` in your `wrangler.toml` matches the binding name in `server/utils/db/index.ts`.
 
-**OAuth `redirect_uri_mismatch`** — The redirect URI in Google Cloud Console must exactly match `http://localhost:8787/api/auth/callback`. Check for trailing slashes.
+**OAuth `redirect_uri_mismatch`** — The redirect URI in Google Cloud Console must exactly match
+`http://localhost:8787/api/auth/callback` (local) or `https://YOUR_DOMAIN/api/auth/callback`
+(production). Check for trailing slashes. If `wrangler.toml` has `[[routes]]` with
+`custom_domain = true`, the Worker's derived request origin is unreliable — it resolves to your
+production domain even on `localhost`, and to `http://` instead of `https://` in production.
+Make sure `NUXT_OAUTH_REDIRECT_ORIGIN` is set: `http://localhost:8787` in `.dev.vars` (already
+the default in `.dev.vars.example`), and `https://YOUR_DOMAIN` in `wrangler.toml`'s `[vars]`
+(already in `wrangler.toml.example`, replaced automatically during the rename step). A 400 error
+at `/api/auth/callback` after the Google consent screen is usually the same root cause —
+check the Worker logs for the `redirectUri=` value logged by `/api/auth/google` and
+`/api/auth/callback`.
 
 **Session not persisting** — Make sure `NUXT_SESSION_SECRET` is set in `.dev.vars` and is the same value on every restart.
 

@@ -224,6 +224,9 @@ Production: `wrangler secret put NUXT_VARIABLE_NAME`
 Key variables:
 - `NUXT_GOOGLE_CLIENT_ID` / `NUXT_GOOGLE_CLIENT_SECRET` — Google OAuth
 - `NUXT_SESSION_SECRET` — JWT signing key (32+ random bytes)
+- `NUXT_OAUTH_REDIRECT_ORIGIN` — overrides the derived OAuth redirect origin; required whenever
+  `wrangler.toml` has `[[routes]]` with `custom_domain = true` (the default). `http://localhost:8787`
+  locally (`.dev.vars`), `https://YOUR_DOMAIN` in production (`wrangler.toml` `[vars]`)
 - `NUXT_APP_ENV` — set to `development` locally, leave blank in production
 
 ---
@@ -241,6 +244,18 @@ The `postinstall` script in `package.json` removes `sideEffects: false` from `@c
 ### `nuxt:module-preload-polyfill` rollup warning
 
 Suppressed in `nuxt.config.ts` via `vite.build.rollupOptions.onwarn`. This is a Nuxt internal plugin that doesn't emit sourcemaps — the warning is harmless.
+
+### OAuth redirect_uri broken by `custom_domain = true`
+
+Same root cause as "Why non-global middleware" (section 4) but affects
+`getRequestURL(event).origin` in `server/api/auth/google.get.ts` and
+`server/api/auth/callback.get.ts` instead of `useFetch` sub-requests: with `custom_domain = true`
+in `wrangler.toml`, the derived origin is wrong both locally (resolves to the production domain)
+and in production (resolves with `http://` instead of `https://`), breaking Google's
+`redirect_uri` validation. Fixed via `NUXT_OAUTH_REDIRECT_ORIGIN` (see `server/utils/oauth-redirect.ts`
+and the "Environment variables" section above) — already pre-configured in
+`.dev.vars.example` and `wrangler.toml.example`. Do not remove this override unless you've also
+removed `[[routes]]`/`custom_domain = true`.
 
 ---
 

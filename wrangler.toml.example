@@ -9,13 +9,22 @@ compatibility_flags = ["nodejs_compat"]
 workers_dev = true
 
 # REPLACE_YOUR_DOMAIN: your production domain (e.g. "myapp.example.com")
-# Remove this section entirely if you don't have a custom domain yet.
+# Remove this [[routes]] section AND the [vars] section below together if you
+# don't have a custom domain yet — see comment on [vars] for why they're paired.
 [[routes]]
 pattern = "REPLACE_YOUR_DOMAIN"
 custom_domain = true
 
 [assets]
 directory = ".output/public"
+
+# custom_domain = true (above) makes the Worker's request origin resolve incorrectly
+# for Google OAuth: locally it resolves to REPLACE_YOUR_DOMAIN instead of localhost,
+# and in production it resolves with http:// instead of https://. This override
+# forces the correct production origin. Remove together with [[routes]] above if
+# you don't have a custom domain.
+[vars]
+NUXT_OAUTH_REDIRECT_ORIGIN = "https://REPLACE_YOUR_DOMAIN"
 
 # D1 Database
 # After running `wrangler d1 create app-db`, paste the database_id here.

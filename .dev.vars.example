@@ -9,9 +9,12 @@ NUXT_GOOGLE_CLIENT_SECRET=
 # Random secret used to sign session JWTs — generate with: openssl rand -hex 32
 NUXT_SESSION_SECRET=
 
-# Optional: override the OAuth redirect origin for local dev.
-# Set this if Google rejects your callback URL. Usually not needed.
-# NUXT_OAUTH_REDIRECT_ORIGIN=http://localhost:8787
+# Required if wrangler.toml has [[routes]] with custom_domain = true (the default
+# production pattern in wrangler.toml.example): Cloudflare's local dev resolves the
+# request origin to your production custom domain even on localhost, which breaks
+# the Google OAuth redirect_uri. This override forces the correct local origin.
+# Safe to leave as-is even without a custom domain.
+NUXT_OAUTH_REDIRECT_ORIGIN=http://localhost:8787
 
 # Marks this as a development environment (used to enable dev-only features)
 NUXT_APP_ENV=development
