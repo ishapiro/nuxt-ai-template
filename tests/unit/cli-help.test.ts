@@ -13,7 +13,7 @@ const SCRIPTS: Record<string, string> = JSON.parse(fs.readFileSync(path.join(ROO
 // npm runs this itself after install; it takes no arguments and only patches node_modules.
 const EXEMPT = new Set(['postinstall'])
 // Tools whose own --help short-circuits the command.
-const NATIVE_HELP = /^(nuxt|eslint|drizzle-kit|playwright|npx (playwright|jest)|npx wrangler dev|gh workflow run) /
+const NATIVE_HELP = /^(nuxt|eslint|drizzle-kit|playwright|npx (playwright|jest)) /
 
 interface Target { kind: 'node' | 'bash', file: string }
 

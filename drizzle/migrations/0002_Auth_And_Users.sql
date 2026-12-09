@@ -8,6 +8,9 @@ ALTER TABLE `users` ADD COLUMN `session_version` INTEGER NOT NULL DEFAULT 0;
 UPDATE `users` SET `email` = lower(trim(`email`)) WHERE `email` <> lower(trim(`email`));
 CREATE INDEX IF NOT EXISTS `users_created_idx` ON `users` (`created_at`);
 CREATE INDEX IF NOT EXISTS `users_last_login_idx` ON `users` (`last_login_at`);
+-- Only the admin rows: the last-admin guard asks "is there another active admin?" on every
+-- demote, disable and delete, and must not read the whole table to answer.
+CREATE INDEX IF NOT EXISTS `users_admin_idx` ON `users` (`id`) WHERE `role` = 'admin';
 
 CREATE TABLE IF NOT EXISTS `email_verifications` (
   `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,

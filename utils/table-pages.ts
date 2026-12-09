@@ -1,5 +1,5 @@
 // Keeps a paged table's page number inside the list it is describing. A row leaving the list —
-// a stuck invoice finished, a fee marked paid under the Unpaid filter — can empty the page the
+// a user deleted, an account enabled under the Disabled filter — can empty the page the
 // reader is on, and a blank table reads as the list having broken rather than as having moved
 // past the end of it.
 //

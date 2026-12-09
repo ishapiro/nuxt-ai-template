@@ -5,14 +5,11 @@
 //   npm run db:tables      # list tables
 //   npm run db:users       # list users (id, email, name, role, disabled/deleted)
 //
-// Set DB_NAME if your wrangler.toml database_name is not "app-db".
-
 import { execFileSync } from 'node:child_process'
 import { exitOnHelp } from './lib/cli-help.mjs'
+import { databaseName } from './lib/db-name.mjs'
 
 exitOnHelp(import.meta.url)
-
-const DATABASE_NAME = process.env.DB_NAME || 'app-db'
 
 const QUERIES = {
   tables: "SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name",
@@ -26,4 +23,4 @@ if (!sql) {
   process.exit(1)
 }
 
-execFileSync('npx', ['wrangler', 'd1', 'execute', DATABASE_NAME, '--local', '--command', sql], { stdio: 'inherit' })
+execFileSync('npx', ['wrangler', 'd1', 'execute', databaseName(), '--local', '--command', sql], { stdio: 'inherit' })

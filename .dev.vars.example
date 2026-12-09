@@ -1,40 +1,35 @@
-# Copy this file to .dev.vars and fill in your values.
-# .dev.vars is gitignored — never commit it.
-# Wrangler reads this file automatically during local dev (npm run dev).
-# Full setup walkthrough: README → Authentication setup / Email backend.
+# Local settings and secrets for `npm run dev`. `npm run setup` copies this file to .dev.vars
+# (gitignored — never commit it) and fills in NUXT_SESSION_SECRET.
+#
+# Format: KEY=value, one per line, no quotes, no spaces around "=".
+# After changing .dev.vars, restart `npm run dev` (it copies the file beside the build).
+# As shipped, the app runs locally with no accounts: sign-in codes appear on the page.
 
-# Google OAuth credentials (Google Cloud Console → APIs & Services → Credentials)
+# Signs session cookies. Required: every sign-in fails without it.
+# `npm run setup` generates one; by hand: openssl rand -hex 32
+NUXT_SESSION_SECRET=
+
+# Google sign-in (optional locally). Leave empty and everyone signs in with an emailed code.
+# To enable: README → "Authentication setup" → create the OAuth client, paste both values.
 NUXT_GOOGLE_CLIENT_ID=
 NUXT_GOOGLE_CLIENT_SECRET=
 
-# Random secret used to sign session JWTs — generate with: openssl rand -hex 32
-# Must be non-empty or every sign-in fails.
-NUXT_SESSION_SECRET=
-
-# Required if wrangler.toml has [[routes]] with custom_domain = true (the default
-# production pattern in wrangler.toml.example): Cloudflare's local dev resolves the
-# request origin to your production custom domain even on localhost, which breaks
-# the Google OAuth redirect_uri. This override forces the correct local origin.
-# Safe to leave as-is even without a custom domain.
+# The origin Google sends people back to. Keep as is for local dev.
 NUXT_OAUTH_REDIRECT_ORIGIN=http://localhost:8787
 
-# Marks this as a developer machine: enables test-login and returns sign-in codes in the
-# API response (devCode). Never set this on a deployed Worker.
+# Marks this as a developer machine: sign-in codes are shown on the page, admins may sign in
+# without Google, and test-login is available. Never set this on a deployed Worker.
 NUXT_APP_ENV=development
 
-# Email (Cloudflare Email Sending). The From address must be on a domain onboarded to
-# Email Sending. Locally, wrangler dev simulates the [[send_email]] binding (it logs the
-# message and saves it to a file) — nothing is delivered.
+# Email. With mock on, mail is printed in the terminal and nothing is sent.
 NUXT_EMAIL_FROM=no-reply@example.com
-# true = skip the binding entirely and log mail to the console (development/test only).
 NUXT_EMAIL_MOCK=true
 
-# Enables POST /api/auth/test-login for the test suites (development/test only).
-# Generate with: openssl rand -hex 16
+# Optional: enables POST /api/auth/test-login when you want to script a sign-in by hand
+# (the test server mints its own). Generate with: openssl rand -hex 16
 NUXT_TEST_LOGIN_SECRET=
 
-# Optional: Cloudflare analytics for /admin/database (README → Database Performance page).
-# Token permissions: Account → Account Analytics: Read (and D1: Read for the exact file size).
+# Optional: Cloudflare analytics on /admin/database (README → "Database Performance page").
 NUXT_CLOUDFLARE_API_TOKEN=
 NUXT_CLOUDFLARE_ACCOUNT_ID=
 NUXT_CLOUDFLARE_D1_DATABASE_ID=

@@ -110,7 +110,7 @@ export async function requestEmailCode(event: H3Event, email: string, purpose: V
     createdAt: now,
   })
 
-  const { appName, appEnv } = useRuntimeConfig(event)
+  const { appEnv, public: { appName } } = useRuntimeConfig(event)
   const name = String(appName)
   const intro = `You asked to sign in to ${name} with this email address. Type this code on the sign-in page to finish signing in.`
   const footer = 'The code works for the next 15 minutes. Capital or small letters both work. If you didn\'t try to sign in, you can delete this email — nobody can get into your account without this code.'

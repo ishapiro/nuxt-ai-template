@@ -6,6 +6,8 @@ export default defineEventHandler(async (event) => {
     return { ok: true }
   } catch (e) {
     console.error('[health] DB check failed:', e)
+    // 503, so a status-based uptime monitor sees the outage.
+    setResponseStatus(event, 503)
     return { ok: false }
   }
 })

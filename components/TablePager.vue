@@ -31,7 +31,7 @@ const props = withDefaults(defineProps<{
   pageSize: number
   total: number
   pending?: boolean
-  /** Singular noun for the rows, e.g. 'invoice'. */
+  /** Singular noun for the rows, e.g. 'user'. */
   label: string
   /** Plural, when it is not the singular plus 's'. */
   plural?: string

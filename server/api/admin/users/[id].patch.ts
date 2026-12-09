@@ -1,5 +1,6 @@
-import { and, eq, isNull, ne, sql } from 'drizzle-orm'
+import { and, eq, isNull, sql } from 'drizzle-orm'
 import { USER_ROLES, users, type UserRole } from '~/server/utils/db/schema'
+import { lastAdminOrNotFound, notLastActiveAdmin } from '~/server/utils/last-admin'
 
 const NAME_MAX = 100
 
@@ -40,24 +41,15 @@ export default defineEventHandler(async (event) => {
 
   const db = useDb(event)
 
-  // Demoting or disabling the last active admin would leave nobody able to manage the site.
-  if (changes.role === 'user' || changes.disabledAt) {
-    const [others] = await db
-      .select({ count: sql<number>`count(*)` })
-      .from(users)
-      .where(and(eq(users.role, 'admin'), ne(users.id, id), isNull(users.disabledAt), isNull(users.deletedAt)))
-    if (Number(others?.count ?? 0) === 0) {
-      const [target] = await db.select({ role: users.role }).from(users).where(eq(users.id, id)).limit(1)
-      if (target?.role === 'admin') throw createError({ statusCode: 422, message: 'This is the last active admin. Make someone else an admin first.' })
-    }
-  }
-
+  // Demoting or disabling the last active admin would leave nobody able to manage the site. The
+  // check rides in the UPDATE's WHERE, so two admins removing each other at once can't both pass.
+  const removesAdmin = changes.role === 'user' || !!changes.disabledAt
   const [updated] = await db
     .update(users)
     .set({ ...changes, ...(endSessions ? { sessionVersion: sql`${users.sessionVersion} + 1` } : {}) })
-    .where(and(eq(users.id, id), isNull(users.deletedAt)))
+    .where(and(eq(users.id, id), isNull(users.deletedAt), removesAdmin ? notLastActiveAdmin(id) : undefined))
     .returning({ id: users.id, role: users.role, name: users.name, disabledAt: users.disabledAt })
 
-  if (!updated) throw createError({ statusCode: 404, message: 'User not found' })
+  if (!updated) throw await lastAdminOrNotFound(db, id)
   return updated
 })

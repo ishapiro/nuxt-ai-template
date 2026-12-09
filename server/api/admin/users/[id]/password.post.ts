@@ -3,6 +3,7 @@ import { users } from '~/server/utils/db/schema'
 import { hashPassword } from '~/server/utils/password'
 import { recordPasswordEvent } from '~/server/utils/password-events'
 import { validatePasswordPair } from '~/utils/password-policy'
+import { textOf } from '~/utils/text-input'
 
 // Support-desk password reset.
 //
@@ -36,8 +37,9 @@ export default defineEventHandler(async (event) => {
 
   const email = target.email
 
-  const body = await readBody<{ password?: string; confirmPassword?: string } | null>(event)
-  const errors = validatePasswordPair(body?.password ?? '', body?.confirmPassword ?? '', { email })
+  const body = await readBody<{ password?: unknown; confirmPassword?: unknown } | null>(event)
+  const password = textOf(body?.password)
+  const errors = validatePasswordPair(password, textOf(body?.confirmPassword), { email })
   if (Object.keys(errors).length) throw createError({ statusCode: 422, data: { errors } })
 
   // Never report a credential change that matched no row — the admin would tell the user a
@@ -45,7 +47,7 @@ export default defineEventHandler(async (event) => {
   const [updated] = await db
     .update(users)
     // A reset is usually the answer to a lost or stolen credential, so end every live session too.
-    .set({ passwordHash: await hashPassword(body!.password!), sessionVersion: sql`${users.sessionVersion} + 1` })
+    .set({ passwordHash: await hashPassword(password), sessionVersion: sql`${users.sessionVersion} + 1` })
     .where(eq(users.id, id))
     .returning({ id: users.id })
 

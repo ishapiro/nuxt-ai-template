@@ -1,10 +1,11 @@
 import { eq } from 'drizzle-orm'
 import { users } from '~/server/utils/db/schema'
 import { burnPasswordTime, verifyPassword } from '~/server/utils/password'
-import { assertPasswordAttemptsAllowed, prunePasswordEvents, recordPasswordEvent } from '~/server/utils/password-events'
+import { assertPasswordAttemptsAllowed, pruneSignInLedgers, recordPasswordEvent } from '~/server/utils/password-events'
 import { findUserCredentialByEmail } from '~/server/utils/user-lookup'
 import { createSession, setSessionCookie } from '~/server/utils/session'
 import { usableEmail } from '~/utils/email-address'
+import { textOf } from '~/utils/text-input'
 
 // One frozen response for every failure that happens before the password is proven, so an
 // attacker cannot tell "no such account" from "wrong password" by status, body, or — via
@@ -17,9 +18,9 @@ function genericFailure() {
 }
 
 export default defineEventHandler(async (event) => {
-  const body = await readBody<{ email?: string; password?: string } | null>(event)
+  const body = await readBody<{ email?: unknown; password?: unknown } | null>(event)
   const email = usableEmail(body?.email)
-  const password = body?.password ?? ''
+  const password = textOf(body?.password)
   if (!email || !password) {
     throw createError({ statusCode: 422, message: 'Email address and password are required' })
   }
@@ -47,7 +48,7 @@ export default defineEventHandler(async (event) => {
   // Only past this line is anything disclosed about the account — and by now the caller has
   // proven the password, so these messages are not an enumeration oracle.
   if (user.deletedAt || user.disabledAt) throw accountDisabledError()
-  if (user.role === 'admin') throw adminRequiresGoogleError()
+  assertSignInMethod(event, user.role, 'password')
 
   await db
     .update(users)
@@ -66,7 +67,7 @@ export default defineEventHandler(async (event) => {
 
   // After the cookie is set, never before: housekeeping must not be able to fail a sign-in the
   // caller has already earned. Not event.waitUntil — that work can be dropped in production.
-  await prunePasswordEvents(event)
+  await pruneSignInLedgers(event)
 
   return { ok: true }
 })

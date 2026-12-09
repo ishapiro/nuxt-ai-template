@@ -1,11 +1,12 @@
 import { onSessionUnauthorized } from '~/composables/useSessionExpiry'
+import { SESSION_KEY } from '~/utils/session-user'
 
 // Rolling login (server/utils/session.ts) renews the cookie on a request the BROWSER makes; a
 // server-rendered page checks the session inside the Worker, and a cookie set there never reaches
 // the browser. So the browser re-checks the session itself: every 12 hours of use (which renews
 // it), and whenever a tab left open comes back or an API call answers 401 — a login that lapsed
 // meanwhile then leaves a protected page for /login instead of failing every action on it.
-// REPLACE: keep in step with AUTH_INDICATOR_COOKIE in server/utils/session.ts.
+// Keep in step with AUTH_INDICATOR_COOKIE in server/utils/session.ts.
 const AUTH_INDICATOR_COOKIE = 'app_authed'
 const LAST_CHECK_KEY = 'session-checked-at'
 const CHECK_EVERY_MS = 12 * 60 * 60 * 1000
@@ -16,7 +17,7 @@ export default defineNuxtPlugin((nuxtApp) => {
 
   const hasIndicator = (): boolean => document.cookie.split('; ').includes(`${AUTH_INDICATOR_COOKIE}=1`)
   const signedIn = (): boolean =>
-    !!nuxtApp.runWithContext(() => useNuxtData<{ user: unknown } | null>('app-nav-session').data.value?.user)
+    !!nuxtApp.runWithContext(() => useNuxtData<{ user: unknown } | null>(SESSION_KEY).data.value?.user)
 
   function checkDue(): boolean {
     const last = Number(localStorage.getItem(LAST_CHECK_KEY) ?? 0)
@@ -33,7 +34,7 @@ export default defineNuxtPlugin((nuxtApp) => {
     if (running || (!hadUser && !hasIndicator())) return
     running = true
     try {
-      await nuxtApp.runWithContext(() => refreshNuxtData('app-nav-session'))
+      await nuxtApp.runWithContext(() => refreshNuxtData(SESSION_KEY))
       localStorage.setItem(LAST_CHECK_KEY, String(Date.now()))
       if (hadUser && !signedIn() && requiresAuth()) {
         const target = router.currentRoute.value.fullPath

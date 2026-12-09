@@ -45,6 +45,11 @@ const child = spawn('npx', [
   '--inspector-port', '9230',
   '--local', '--persist-to', TEST_STATE,
   '--var', 'NUXT_APP_ENV:test',
+  // Fresh each run, so the suites never depend on (or reveal) your own .dev.vars values.
+  '--var', `NUXT_SESSION_SECRET:${randomBytes(32).toString('hex')}`,
+  // Not a real client: it only makes the sign-in flow offer Google, which the tests assert.
+  '--var', 'NUXT_GOOGLE_CLIENT_ID:test-client-id',
+  '--var', 'NUXT_EMAIL_FROM:no-reply@example.test',
   '--var', `NUXT_TEST_LOGIN_SECRET:${TEST_SECRET}`,
   '--var', 'NUXT_EMAIL_MOCK:true',
   '--var', `NUXT_OAUTH_REDIRECT_ORIGIN:http://localhost:${TEST_PORT}`,

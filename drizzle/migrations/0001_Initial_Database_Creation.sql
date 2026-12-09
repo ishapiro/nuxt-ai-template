@@ -1,8 +1,8 @@
 -- Idempotent initial schema. Safe to run repeatedly (CREATE TABLE IF NOT EXISTS).
 -- To add tables or columns in the future:
---   1. Create a new file: drizzle/migrations/0002_Short_Description.sql
---   2. Add your DDL, then append the tracking INSERT below.
---   3. Run: npm run db:migrate && npm run db:migrate:remote
+--   1. Create a new file: drizzle/migrations/NNNN_Short_Description.sql (next number in sequence)
+--   2. Add your DDL, then append the tracking INSERT (see .claude/skills/db-migration/SKILL.md).
+--   3. Run: npm run db:migrate
 
 -- Migrations tracking table (used by scripts/db-migrate.mjs)
 CREATE TABLE IF NOT EXISTS `__drizzle_migrations` (

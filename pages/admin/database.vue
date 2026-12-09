@@ -127,7 +127,7 @@
             type="button"
             data-test="database-baseline-clear"
             :disabled="baselineSaving"
-            class="font-medium text-blue-600 underline hover:text-blue-700 disabled:opacity-50"
+            class="inline-flex min-h-[44px] touch-manipulation items-center font-medium text-blue-600 underline hover:text-blue-700 disabled:opacity-50"
             @click="setBaseline(true)"
           >
             Clear
@@ -180,7 +180,7 @@
                   <td class="max-w-md px-4 py-3">
                     <button
                       type="button"
-                      class="touch-manipulation break-words text-left font-mono text-xs text-slate-700 hover:text-blue-600"
+                      class="min-h-[44px] touch-manipulation break-words text-left font-mono text-xs text-slate-700 hover:text-blue-600"
                       :class="expanded === `${activeTab}-${i}` ? '' : 'line-clamp-2'"
                       @click="expanded = expanded === `${activeTab}-${i}` ? null : `${activeTab}-${i}`"
                     >
@@ -275,6 +275,7 @@
 
 <script setup lang="ts">
 import { apiErrorMessage } from '~/utils/api-error'
+import { formatDateTime } from '~/utils/format-date'
 
 definePageMeta({ middleware: ['auth', 'admin'] })
 
@@ -426,10 +427,6 @@ function formatAge(iso: string): string {
   const hours = Math.floor(minutes / 60)
   if (hours < 24) return `${hours}h ago`
   return `${Math.floor(hours / 24)}d ago`
-}
-
-function formatDateTime(iso: string): string {
-  return new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })
 }
 
 async function runScan(): Promise<void> {

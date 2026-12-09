@@ -24,6 +24,33 @@ describe('email code sign-in', () => {
     expect(json.user).toMatchObject({ email, role: 'user', hasPassword: false })
   })
 
+  it('answers malformed input with 422, not a server error', async () => {
+    const client = new ApiClient()
+    expect((await client.post('/api/auth/email/request', { email: 123 })).status).toBe(422)
+    expect((await client.post('/api/auth/email/verify', { email: uniqueEmail('bad'), code: { a: 1 } })).status).toBe(422)
+    expect((await client.post('/api/auth/password/login', { email: uniqueEmail('bad'), password: ['x'] })).status).toBe(422)
+  })
+
+  it('lets someone who just signed in by code replace a forgotten password', async () => {
+    const client = new ApiClient()
+    const email = uniqueEmail('forgot')
+    await signInWithCode(client, email)
+    expect((await client.post('/api/account/password', { password: PASSWORD, confirmPassword: PASSWORD })).status).toBe(200)
+
+    // A fresh code sign-in: the old password is not asked for.
+    const again = new ApiClient()
+    const requested = await again.post('/api/auth/email/request', { email, force: true })
+    await again.post('/api/auth/email/verify', { email, code: requested.json.devCode })
+    expect((await again.get('/api/auth/session')).json.user).toMatchObject({ hasPassword: true, canResetPassword: true })
+    const replaced = 'another horse battery'
+    expect((await again.post('/api/account/password', { password: replaced, confirmPassword: replaced })).status).toBe(200)
+
+    // A password sign-in is not that proof: changing it again needs the current password.
+    const byPassword = new ApiClient()
+    expect((await byPassword.post('/api/auth/password/login', { email, password: replaced })).status).toBe(200)
+    expect((await byPassword.post('/api/account/password', { password: PASSWORD, confirmPassword: PASSWORD })).status).toBe(422)
+  })
+
   it('refuses a wrong code without signing in', async () => {
     const client = new ApiClient()
     const email = uniqueEmail('wrong')

@@ -18,10 +18,14 @@ export default defineEventHandler(async (event) => {
     user: {
       id: session.sub,
       email: session.email,
-      name: row?.name ?? session.name,
+      // The row is the truth: a cleared name must not fall back to the one in the token.
+      name: row ? row.name : session.name,
       role: session.role,
       // Whether a password is set, never the hash itself.
       hasPassword: !!row?.passwordHash,
+      // True right after an emailed-code sign-in: a forgotten password can be replaced without
+      // the old one (server/api/account/password.post.ts applies the same test).
+      canResetPassword: session.method === 'email' && signedInRecently(session),
     },
   }
 })

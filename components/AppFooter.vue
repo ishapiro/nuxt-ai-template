@@ -1,11 +1,10 @@
 <template>
-  <!-- REPLACE: Update "App Name" and brand text throughout -->
   <footer class="mt-auto border-t-2 border-t-blue-600 bg-slate-50">
     <div class="mx-auto w-full max-w-[1400px] px-4 py-4 sm:px-6 lg:px-8">
       <div class="flex flex-col items-center gap-2 text-center sm:flex-row sm:items-center sm:justify-between sm:text-left">
         <p class="text-xs text-slate-600">
-          <!-- REPLACE: Update with your app tagline -->
-          App Name — Built on Nuxt + Cloudflare
+          <!-- REPLACE: your tagline -->
+          {{ appName }} — Your tagline here
         </p>
         <nav class="flex flex-wrap justify-center gap-0.5 sm:justify-end" aria-label="Footer">
           <NuxtLink
@@ -28,7 +27,7 @@
             Account
           </NuxtLink>
           <NuxtLink
-            v-else
+            v-else-if="sessionKnown"
             to="/login"
             class="rounded-lg px-2 py-1.5 min-h-[44px] inline-flex items-center justify-center text-xs text-slate-600 hover:text-slate-900 hover:bg-slate-100 touch-manipulation"
           >
@@ -52,8 +51,8 @@
 
       <div class="mt-2 flex flex-col items-center gap-1 sm:flex-row sm:justify-between">
         <p class="text-[11px] text-slate-500">
-          <!-- REPLACE: Update "App Name" and your company/legal name -->
-          App Name &copy; {{ year }} Your Company, LLC. All rights reserved.
+          <!-- REPLACE: add your company or legal name if it differs from the app name -->
+          &copy; {{ year }} {{ appName }}. All rights reserved.
         </p>
         <div v-if="user" class="text-[11px] text-slate-400">
           Signed in as
@@ -73,8 +72,11 @@ import { SESSION_KEY, type SessionResponse } from '~/utils/session-user'
 const year = new Date().getFullYear()
 
 // Same key as AppNav, so the page makes one session request, not two.
-const { data } = useApiFetch<SessionResponse>('/api/auth/session', { key: SESSION_KEY, server: false })
+const { data, status } = useApiFetch<SessionResponse>('/api/auth/session', { key: SESSION_KEY, server: false })
 const user = computed(() => data.value?.user ?? null)
+const sessionKnown = computed(() => status.value === 'success' || status.value === 'error')
+
+const { appName } = useRuntimeConfig().public
 
 const roleBadgeClass = computed(() => (user.value?.role === 'admin' ? 'bg-red-100 text-red-700' : 'bg-slate-100 text-slate-600'))
 </script>

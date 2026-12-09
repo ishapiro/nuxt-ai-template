@@ -1,6 +1,3 @@
-// Imported rather than auto-imported so this stays unit-testable outside a Nitro context.
-import { createError, type H3Error } from 'h3'
-
 // D1 surfaces a SQLite constraint violation only as text on the Error (and sometimes only on
 // its `cause`) — "D1_ERROR: UNIQUE constraint failed: ..." — with no structured code, so the
 // message is the only thing to match on. Drizzle wraps a failed query in its own error and keeps
@@ -55,65 +52,6 @@ export function errorLogFields(err: unknown): { message: string, detail: { name?
 
 export function isUniqueViolation(err: unknown): boolean {
   return errorText(err).includes('UNIQUE') || String(err).includes('UNIQUE')
-}
-
-/**
- * Run a write that mints a random unique value, re-minting on a unique-index collision. The
- * last attempt's error propagates; any other error propagates at once.
- */
-export async function retryOnUniqueViolation<T>(attempts: number, fn: () => Promise<T>): Promise<T> {
-  for (let attempt = 1; ; attempt++) {
-    try {
-      return await fn()
-    } catch (err) {
-      if (attempt >= attempts || !isUniqueViolation(err)) throw err
-    }
-  }
-}
-
-export type DbWriteAction = 'create' | 'update' | 'delete' | 'save'
-
-export interface DbWriteErrorOptions {
-  entity: string            // human-readable subject, e.g. 'user', 'setting'
-  action?: DbWriteAction
-  source?: string           // console tag; defaults to the entity
-}
-
-// Turns a D1 constraint failure
-// into something the person who triggered it can act on, and keeps raw SQL text out of the
-// response — the full error still reaches error_logs via the Nitro error hook.
-export function dbWriteError(err: unknown, opts: DbWriteErrorOptions): H3Error {
-  const { entity, action = 'save', source = entity } = opts
-  const text = errorText(err)
-
-  if (/UNIQUE constraint failed/i.test(text)) {
-    return createError({
-      statusCode: 409,
-      message: `Another ${entity} already uses one of these values. Change the duplicated field and try again.`,
-    })
-  }
-  if (/FOREIGN KEY constraint failed/i.test(text)) {
-    return createError({
-      statusCode: 422,
-      message: `This ${entity} points at a record that no longer exists. Reload the page and try again.`,
-    })
-  }
-  const notNull = /NOT NULL constraint failed: \w+\.(\w+)/i.exec(text)
-  if (notNull) {
-    return createError({ statusCode: 422, message: `${notNull[1]} is required — fill it in and try again.` })
-  }
-  if (/CHECK constraint failed|datatype mismatch/i.test(text)) {
-    return createError({
-      statusCode: 422,
-      message: `One of the ${entity} values is not in a form the database accepts. Check your entries and try again.`,
-    })
-  }
-
-  console.error(`[${source}] ${action} write failed`, err)
-  return createError({
-    statusCode: 500,
-    message: `The ${entity} could not be saved because of a database error. Please try again, and contact support if it keeps happening.`,
-  })
 }
 
 // Cloudflare documents these D1 failures as transient and safe to retry. A write that fails with

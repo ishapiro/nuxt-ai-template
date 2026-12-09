@@ -40,15 +40,6 @@ export function apiFieldErrors<K extends string>(err: unknown): Partial<Record<K
   return out as Partial<Record<K, string>>
 }
 
-// Machine-readable failure code from createError({ data: { code } }), for the cases where
-// the UI needs to do more than print the message — e.g. render a support link beside it.
-// Both nesting levels, same reason as apiFieldErrors.
-export function apiErrorCode(err: unknown): string | null {
-  const e = err as { data?: { code?: unknown; data?: { code?: unknown } } } | null
-  const code = e?.data?.data?.code ?? e?.data?.code
-  return typeof code === 'string' ? code : null
-}
-
 export function apiErrorMessage(err: unknown, fallback: string): string {
   const e = err as FetchErrorShape | null
   const message = e?.data?.message ?? e?.data?.data?.message ?? e?.data?.statusMessage ?? e?.statusMessage

@@ -30,16 +30,15 @@ export interface SessionPayload {
   name: string | null
   role: UserRole
   // users.session_version at sign-in. getOptionalSession rejects the token once the row has
-  // moved past it. Tokens minted before the column existed carry none and read as 0.
+  // moved past it.
   ver: number
-  // Absent on tokens minted before this field existed; read as unknown.
   method?: SignInMethod
   // Read-only: set by setIssuedAt() on sign and surfaced on verify. Used to require a
   // freshly-minted session for actions that create a credential without proving one
   // (see server/api/account/password.post.ts). Never pass it to createSession.
   iat?: number
   // Unix seconds of the sign-in itself. Renewal re-issues the token (new iat) but carries this
-  // over, so a renewed cookie never reads as a fresh sign-in. Absent on older tokens: use iat.
+  // over, so a renewed cookie never reads as a fresh sign-in. Absent until the first renewal: use iat.
   signedInAt?: number
 }
 
@@ -81,6 +80,15 @@ export async function verifySession(
   }
 }
 
+// How recently someone must have signed in to create or replace a password without proving the
+// old one. Without it, a cookie stolen weeks ago could mint a permanent credential.
+const RECENT_SIGN_IN_MS = 15 * 60 * 1000
+
+export function signedInRecently(session: SessionPayload): boolean {
+  const signedInAtMs = (session.signedInAt ?? session.iat ?? 0) * 1000
+  return Date.now() - signedInAtMs <= RECENT_SIGN_IN_MS
+}
+
 // Rolling login: the cookie lives sessionMaxAge (7 days) and is re-issued once it is this old,
 // so it expires 7 days after the last visit rather than after the sign-in.
 export const SESSION_RENEW_AFTER_SECONDS = 60 * 60 * 24 * 3
@@ -107,7 +115,6 @@ export function getSessionCookie(event: H3Event, cookieName: string): string | n
 
 // Non-httpOnly indicator cookie so client-side middleware can detect auth state
 // without reading the httpOnly session token.
-// REPLACE: rename alongside sessionCookieName in nuxt.config.ts.
 const AUTH_INDICATOR_COOKIE = 'app_authed'
 
 export function setSessionCookie(

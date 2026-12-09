@@ -40,6 +40,16 @@ const SCENARIOS: Scenario[] = [
   { name: 'admin error log', run: () => callApi('admin/errors/index.get', '/api/admin/errors'), uses: ['error_logs_created_idx'] },
   { name: 'admin error log, one source', run: () => callApi('admin/errors/index.get', '/api/admin/errors?source=email'), uses: ['error_logs_source_created_idx'] },
   {
+    name: 'last-admin guard on demote, disable and delete',
+    run: async (p) => {
+      const { and, eq } = await import('drizzle-orm')
+      const { users } = await import('~/server/utils/db/schema')
+      const { notLastActiveAdmin } = await import('~/server/utils/last-admin')
+      await p.db.update(users).set({ disabledAt: new Date() }).where(and(eq(users.id, 42), notLastActiveAdmin(42)))
+    },
+    uses: ['users_admin_idx'],
+  },
+  {
     name: 'sign-in lookup by email',
     run: async (p) => (await import('~/server/utils/user-lookup')).findUserCredentialByEmail(p.db, 'user42@example.com'),
     uses: ['users_email_unique'],

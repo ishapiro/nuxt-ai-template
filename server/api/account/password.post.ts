@@ -1,19 +1,16 @@
 import { eq, sql } from 'drizzle-orm'
 import { users } from '~/server/utils/db/schema'
 import { hashPassword, verifyPassword } from '~/server/utils/password'
-import { recordPasswordEvent } from '~/server/utils/password-events'
+import { assertPasswordAttemptsAllowed, recordPasswordEvent } from '~/server/utils/password-events'
 import { requireSession } from '~/server/utils/auth'
-import { createSession, setSessionCookie } from '~/server/utils/session'
+import { createSession, setSessionCookie, signedInRecently } from '~/server/utils/session'
 import { PASSWORD_MESSAGES, validatePasswordPair } from '~/utils/password-policy'
-
-// How fresh a session must be to set a FIRST password without proving an existing one.
-// Without this, a cookie stolen weeks ago could mint a permanent credential on an account
-// that has none; 15 minutes covers the just-signed-in-by-code case this exists for.
-const FIRST_PASSWORD_MAX_SESSION_AGE_MS = 15 * 60 * 1000
+import { textOf } from '~/utils/text-input'
 
 export default defineEventHandler(async (event) => {
   const session = await requireSession(event)
-  const body = await readBody<{ currentPassword?: string; password?: string; confirmPassword?: string }>(event)
+  const body = await readBody<{ currentPassword?: unknown; password?: unknown; confirmPassword?: unknown } | null>(event)
+  const password = textOf(body?.password)
 
   const db = useDb(event)
   const [user] = await db
@@ -25,36 +22,38 @@ export default defineEventHandler(async (event) => {
 
   const email = user.email
 
-  if (user.passwordHash) {
-    // Required whenever one exists: otherwise an unattended browser or a stolen cookie
-    // converts straight into permanent ownership of the account.
-    const current = body?.currentPassword ?? ''
+  // Someone who just proved they own the mailbox (an emailed code, minutes ago) may replace a
+  // forgotten password without the old one — the same proof that would let them sign in anyway.
+  const recovering = session.method === 'email' && signedInRecently(session)
+
+  if (user.passwordHash && !recovering) {
+    // Otherwise required whenever one exists: an unattended browser or a stolen cookie must
+    // not convert straight into permanent ownership of the account.
+    const current = textOf(body?.currentPassword)
     if (!current) {
       throw createError({ statusCode: 422, data: { errors: { currentPassword: PASSWORD_MESSAGES.currentRequired } } })
     }
+    await assertPasswordAttemptsAllowed(event, db, email)
     const { ok } = await verifyPassword(current, user.passwordHash)
     if (!ok) {
       await recordPasswordEvent(event, db, { email, kind: 'login_fail', userId: user.id })
       throw createError({ statusCode: 422, data: { errors: { currentPassword: PASSWORD_MESSAGES.currentWrong } } })
     }
-  } else {
-    const issuedAtMs = (session.signedInAt ?? session.iat ?? 0) * 1000
-    if (Date.now() - issuedAtMs > FIRST_PASSWORD_MAX_SESSION_AGE_MS) {
-      throw createError({
-        statusCode: 422,
-        data: { errors: { password: 'Please sign in again, then set your password.' } },
-      })
-    }
+  } else if (!user.passwordHash && !signedInRecently(session)) {
+    throw createError({
+      statusCode: 422,
+      data: { errors: { password: 'Please sign in again, then set your password.' } },
+    })
   }
 
-  const errors = validatePasswordPair(body?.password ?? '', body?.confirmPassword ?? '', { email })
+  const errors = validatePasswordPair(password, textOf(body?.confirmPassword), { email })
   if (Object.keys(errors).length) throw createError({ statusCode: 422, data: { errors } })
 
   // A credential write that matches no row must never report success — the user would be
   // told their password changed while they can still only sign in with the old one.
   const [updated] = await db
     .update(users)
-    .set({ passwordHash: await hashPassword(body!.password!), sessionVersion: sql`${users.sessionVersion} + 1` })
+    .set({ passwordHash: await hashPassword(password), sessionVersion: sql`${users.sessionVersion} + 1` })
     .where(eq(users.id, user.id))
     .returning({ id: users.id, sessionVersion: users.sessionVersion })
 

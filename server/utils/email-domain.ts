@@ -2,6 +2,7 @@ import { eq } from 'drizzle-orm'
 import type { H3Event } from 'h3'
 import { emailDomains } from '~/server/utils/db/schema'
 import { useDb } from '~/server/utils/db'
+import { isLocalEnv } from '~/utils/app-env'
 
 // Whether Google hosts the mail for an address, used by the login form to steer those
 // users to the one-tap Google button instead of an emailed code. gmail.com is obvious;
@@ -72,8 +73,10 @@ export async function isGoogleHostedEmail(event: H3Event, email: string): Promis
 
   // Tests use example.test addresses; .gtest stands in for a Google Workspace domain so the
   // Google branch is testable without DNS.
-  if (domain.endsWith('.test')) return false
-  if (domain.endsWith('.gtest')) return true
+  if (isLocalEnv(useRuntimeConfig(event).appEnv)) {
+    if (domain.endsWith('.test')) return false
+    if (domain.endsWith('.gtest')) return true
+  }
 
   const db = useDb(event)
   const [cached] = await db

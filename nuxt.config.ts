@@ -1,5 +1,10 @@
 import { UNSET_APP_ENV } from './utils/app-env'
 
+// REPLACE these two: they name the app everywhere — nav, footer, page titles, meta tags and
+// every email (read at runtime as useRuntimeConfig().public.appName).
+const APP_NAME = 'App Name'
+const APP_DESCRIPTION = 'A short description of what this app does.'
+
 const PERMISSIONS_POLICY = 'camera=(), microphone=(), geolocation=(), payment=(), usb=()'
 
 // https://nuxt.com/docs/api/configuration/nuxt-config
@@ -20,10 +25,10 @@ export default defineNuxtConfig({
   app: {
     head: {
       htmlAttrs: { lang: 'en' },
+      title: APP_NAME,
       meta: [
-        // REPLACE: Update with your app name and description
-        { name: 'description', content: 'REPLACE_APP_DESCRIPTION' },
-        { property: 'og:site_name', content: 'REPLACE_APP_NAME' },
+        { name: 'description', content: APP_DESCRIPTION },
+        { property: 'og:site_name', content: APP_NAME },
         { name: 'twitter:card', content: 'summary_large_image' },
       ],
       link: [
@@ -64,15 +69,14 @@ export default defineNuxtConfig({
     googleClientId: '',
     googleClientSecret: '',
     sessionSecret: '',
-    // REPLACE: Change 'app_session' to something unique to your app (e.g. 'myapp_session')
+    // Optional: rename if two apps share a hostname. The readable indicator cookie is
+    // AUTH_INDICATOR_COOKIE in server/utils/session.ts and plugins/session-keepalive.client.ts.
     sessionCookieName: 'app_session',
     sessionMaxAge: 60 * 60 * 24 * 7, // 7 days in seconds; renewed on use (server/utils/session.ts)
     // NUXT_APP_ENV: 'development' in .dev.vars, 'test' under test:serve, 'production' in
     // wrangler.toml [vars]. A deployment that forgets it is treated as neither production nor a
     // developer machine (utils/app-env.ts).
     appEnv: UNSET_APP_ENV,
-    // REPLACE: the name used in email subjects and bodies.
-    appName: 'REPLACE_APP_NAME',
     // NUXT_EMAIL_FROM: the verified sender for Cloudflare Email Sending, e.g. "no-reply@example.com".
     emailFrom: '',
     // NUXT_EMAIL_MOCK=true: log mail to the console instead of sending it. Honoured only on a
@@ -84,6 +88,9 @@ export default defineNuxtConfig({
     cloudflareApiToken: '',
     cloudflareAccountId: '',
     cloudflareD1DatabaseId: '',
+    public: {
+      appName: APP_NAME,
+    },
   },
   vite: {
     build: {

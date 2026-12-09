@@ -1,6 +1,6 @@
 import { isGoogleHostedEmail } from '~/server/utils/email-domain'
 import { requestEmailCode } from '~/server/utils/email-verification'
-import { assertProbesAllowed, recordPasswordEvent } from '~/server/utils/password-events'
+import { assertProbesAllowed, pruneSignInLedgers, recordPasswordEvent } from '~/server/utils/password-events'
 import { findUserCredentialByEmail } from '~/server/utils/user-lookup'
 import { usableEmail } from '~/utils/email-address'
 import { internalPathOr } from '~/utils/internal-path'
@@ -13,7 +13,7 @@ import { internalPathOr } from '~/utils/internal-path'
 // of not asking every visitor for a credential most of them don't have. Bulk enumeration is
 // bounded by the per-IP probe limit rather than by hiding the signal.
 export default defineEventHandler(async (event) => {
-  const body = await readBody<{ email?: string; force?: boolean; redirect?: string } | null>(event)
+  const body = await readBody<{ email?: unknown; force?: unknown; redirect?: unknown } | null>(event)
 
   const email = usableEmail(body?.email)
   if (!email) {
@@ -39,7 +39,11 @@ export default defineEventHandler(async (event) => {
 
   // force means "just mail me a code, whatever else you were going to suggest" — it is what
   // both escape hatches and the resend button send.
-  if (!body?.force && await isGoogleHostedEmail(event, email)) {
+  //
+  // Google is only offered when it is configured, so a fresh clone with no OAuth client still
+  // signs everyone in by code.
+  const { googleClientId } = useRuntimeConfig(event)
+  if (!body?.force && googleClientId && await isGoogleHostedEmail(event, email)) {
     return { mode: 'google' as const, authUrl }
   }
 
@@ -49,6 +53,8 @@ export default defineEventHandler(async (event) => {
   }
 
   const result = await requestEmailCode(event, email, 'login')
+  // This route writes a ledger row on every call, so it is also where old rows are cleared.
+  await pruneSignInLedgers(event)
   setResponseStatus(event, 201)
   return { mode: 'code' as const, ...result }
 })

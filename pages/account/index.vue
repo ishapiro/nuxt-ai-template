@@ -48,7 +48,10 @@
           Changing it signs you out on every other device.
         </p>
         <form class="mt-4 space-y-3" @submit.prevent="savePassword">
-          <div v-if="user.hasPassword">
+          <p v-if="user.hasPassword && user.canResetPassword" data-test="account-password-reset-note" class="rounded-lg bg-blue-50 px-3 py-2 text-xs text-blue-800">
+            You just signed in with an emailed code, so you can choose a new password without the old one.
+          </p>
+          <div v-else-if="user.hasPassword">
             <label for="account-password-current" class="mb-1 block text-sm font-medium text-slate-700">
               Current password
             </label>
@@ -108,7 +111,9 @@ const { data, pending } = useApiFetch<SessionResponse>('/api/auth/session', { ke
 const user = computed(() => data.value?.user ?? null)
 
 const name = ref('')
-watch(user, (u) => { name.value = u?.name ?? '' }, { immediate: true })
+// The name alone, not the whole user: a session refresh after a password change must not
+// throw away a name edit in progress.
+watch(() => user.value?.name, (saved) => { name.value = saved ?? '' }, { immediate: true })
 const nameBusy = ref(false)
 const nameMessage = ref('')
 

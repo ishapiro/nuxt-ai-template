@@ -3,7 +3,7 @@
     <!-- REPLACE: Replace this entire page with your app's About content -->
     <h1 class="text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
       <!-- REPLACE: Update the page title -->
-      About App Name
+      About {{ appName }}
     </h1>
     <div class="prose prose-slate mt-8">
       <!-- REPLACE: Replace all content below with your app's story, mission, and team info -->
@@ -30,9 +30,11 @@
 </template>
 
 <script setup lang="ts">
+const { appName } = useRuntimeConfig().public
+
 // REPLACE: Update the page title and meta description
 useHead({
-  title: 'About — App Name',
-  meta: [{ name: 'description', content: 'Learn about App Name.' }],
+  title: 'About',
+  meta: [{ name: 'description', content: `Learn about ${appName}.` }],
 })
 </script>

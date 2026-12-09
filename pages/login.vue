@@ -46,6 +46,7 @@
             <input
               v-model="email"
               data-test="email-input"
+              aria-label="Email address"
               type="email"
               autocomplete="email"
               inputmode="email"
@@ -74,6 +75,7 @@
             <input
               v-model="signInPassword"
               data-test="email-password-input"
+              aria-label="Password"
               type="password"
               autocomplete="current-password"
               placeholder="Your password"
@@ -233,6 +235,7 @@ const errorMessages: Record<string, string> = {
   state_mismatch: 'That sign-in link had expired or was opened in a different browser. Please try again.',
   email_unverified: 'Google has not verified that email address yet. Verify it with Google, or sign in with an emailed code.',
   account_disabled: 'This account has been disabled.',
+  google_not_configured: 'Google sign-in is not set up for this site yet. Enter your email address below instead.',
 }
 
 const errorMessage = computed(() => {

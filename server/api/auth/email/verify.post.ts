@@ -5,11 +5,12 @@ import { consumeEmailCode } from '~/server/utils/email-verification'
 import { findUserByEmail, findUserCredentialByEmail } from '~/server/utils/user-lookup'
 import { createSession, setSessionCookie } from '~/server/utils/session'
 import { usableEmail } from '~/utils/email-address'
+import { textOf } from '~/utils/text-input'
 
 export default defineEventHandler(async (event) => {
-  const body = await readBody<{ email?: string; code?: string } | null>(event)
+  const body = await readBody<{ email?: unknown; code?: unknown } | null>(event)
   const email = usableEmail(body?.email)
-  const code = (body?.code ?? '').trim()
+  const code = textOf(body?.code).trim()
   if (!email || !code) {
     throw createError({ statusCode: 422, message: 'Email address and code are required' })
   }
@@ -31,7 +32,7 @@ export default defineEventHandler(async (event) => {
   let user: { id: number; name: string | null; role: UserRole; sessionVersion: number }
   if (existing) {
     if (existing.deletedAt || existing.disabledAt) throw accountDisabledError()
-    if (existing.role === 'admin') throw adminRequiresGoogleError()
+    assertSignInMethod(event, existing.role, 'email')
     await db.update(users).set({ lastLoginAt: now }).where(eq(users.id, existing.id))
     user = existing
     passwordMode = existing.passwordHash ? 'none' : 'offered'

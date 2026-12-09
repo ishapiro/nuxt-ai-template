@@ -44,5 +44,4 @@ db-backups/
 test-results/
 playwright-report/
 tests/.last-run/
-tests/.run-lock
 tests/.serve/

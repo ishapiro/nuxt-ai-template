@@ -52,7 +52,7 @@ export function emailFromAddress(event: H3Event): string {
 }
 
 export async function sendEmail(event: H3Event, message: OutgoingEmail): Promise<SendResult> {
-  const { emailMock, appEnv, appName } = useRuntimeConfig(event)
+  const { emailMock, appEnv, public: { appName } } = useRuntimeConfig(event)
 
   if (emailMock && isLocalEnv(appEnv)) {
     console.info(`[email:mock] to=${message.to} subject=${JSON.stringify(message.subject)}\n${message.text}`)

@@ -1,6 +1,6 @@
 import { and, desc, eq, gt, lt, sql } from 'drizzle-orm'
 import type { H3Event } from 'h3'
-import { passwordEvents, type PasswordEventKind } from '~/server/utils/db/schema'
+import { emailVerifications, passwordEvents, type PasswordEventKind } from '~/server/utils/db/schema'
 import { useDb, type Db } from '~/server/utils/db'
 import { getClientIp } from '~/server/utils/request-ip'
 
@@ -106,30 +106,22 @@ export async function assertProbesAllowed(event: H3Event, db: Db): Promise<void>
   }
 }
 
-// The delete itself, split out from the sampling gate below so it is reachable from a test —
-// a 1%-probability branch is otherwise untestable, which is exactly how the bug below shipped.
+// Opportunistic housekeeping for the two sign-in ledgers (this one and email_verifications).
+// Both are append-only and hold email and IP addresses, so without this they grow forever.
+// Called on about 1 in 100 sign-in requests, after the response is decided.
 //
 // lt(), NOT sql`... < ${cutoff}`: a raw template binds the JS Date verbatim and D1 rejects the
-// statement ("Failed query: delete from password_events ... params: Sun May 24 2026 ..."). Only
-// the operator helpers and .values() apply the column's mode:'timestamp' codec that turns a
-// Date into the Unix seconds the column actually stores. Same shape as prunePageViews in
-// server/utils/analytics-rollup.ts.
-export async function prunePasswordEventsOlderThan(db: Db): Promise<void> {
-  const cutoff = new Date(Date.now() - PRUNE_AFTER_MS)
-  await db.delete(passwordEvents).where(lt(passwordEvents.createdAt, cutoff))
-}
-
-// Opportunistic housekeeping — the ledger is append-only, so without this it grows forever.
+// statement. Only the operator helpers apply the column's mode:'timestamp' codec.
 //
-// Never throws. This runs on the sign-in path, so a failure here must not cost the caller a
-// session they have already earned; the row budget can wait for the next attempt. It used to
-// throw, and took roughly 1% of all successful logins down with it — a 500 returned after the
-// password had been accepted and login_ok recorded, but before the cookie was set.
-export async function prunePasswordEvents(event: H3Event): Promise<void> {
+// Never throws: housekeeping must not cost the caller a sign-in they have already earned.
+export async function pruneSignInLedgers(event: H3Event): Promise<void> {
   if (Math.random() >= PRUNE_CHANCE) return
   try {
-    await prunePasswordEventsOlderThan(useDb(event))
+    const db = useDb(event)
+    const cutoff = new Date(Date.now() - PRUNE_AFTER_MS)
+    await db.delete(passwordEvents).where(lt(passwordEvents.createdAt, cutoff))
+    await db.delete(emailVerifications).where(lt(emailVerifications.createdAt, cutoff))
   } catch (err: unknown) {
-    console.warn('[password-events] prune failed', err instanceof Error ? err.message : err)
+    console.warn('[sign-in ledgers] prune failed', err instanceof Error ? err.message : err)
   }
 }

@@ -14,6 +14,7 @@ export const SECTIONS = [
   {
     title: 'Start here',
     scripts: [
+      { name: 'setup', summary: 'First-time local setup: create wrangler.toml and .dev.vars from the examples.', detail: 'Generates a session secret. Never overwrites an existing file or value. Local only.' },
       { name: 'help', summary: 'This screen: what every npm run script does.', detail: 'Every script also takes -- --help for its own usage. Words after -- show only the scripts matching all of them; -- --list prints one line per script.' },
     ],
   },
@@ -49,8 +50,8 @@ export const SECTIONS = [
       { name: 'db:migrate:both', summary: 'Apply pending migrations locally, then to production.', badges: ['cloudflare', 'you-run'] },
       { name: 'db:backup', summary: 'Export the LOCAL D1 to db-backups/.' },
       { name: 'db:backup:remote', summary: 'Export the PRODUCTION D1 to db-backups/.', detail: 'D1 refuses queries while an export runs — expect a brief stall on a large database.', badges: ['cloudflare'] },
-      { name: 'db:restore', summary: 'Restore a backup file into the LOCAL D1 (add --remote for production).', badges: ['destructive'] },
-      { name: 'db:set-admin', summary: 'Promote a user to admin in the LOCAL D1.', detail: 'npm run db:set-admin -- you@example.com' },
+      { name: 'db:restore', summary: 'Restore a backup file into an EMPTY local D1 (add --remote for production).', badges: ['destructive'] },
+      { name: 'db:set-admin', summary: 'Make an existing user an admin in the LOCAL D1.', detail: 'npm run db:set-admin -- you@example.com' },
       { name: 'db:studio', summary: 'Open Drizzle Studio on the local D1 SQLite file.', detail: 'Needs DRIZZLE_DB_URL; see -- --help.' },
       { name: 'db:tables', summary: 'List tables in the LOCAL D1.' },
       { name: 'db:users', summary: 'List users in the LOCAL D1.' },

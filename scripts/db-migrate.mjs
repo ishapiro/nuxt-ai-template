@@ -11,31 +11,32 @@
 //                                  # 0 if none, 1 if the check itself could not be completed
 //
 // Environment:
-//   DB_NAME        D1 database_name (default app-db — REPLACE to match wrangler.toml)
+//   DB_NAME        D1 database name (default: database_name in wrangler.toml)
 //   WRANGLER_ENV   passes --env to wrangler
 //   D1_PERSIST_TO  local only: a separate local state dir (the test database uses this)
 //   MIGRATIONS_DIR apply migrations from another directory
 //
 // To add a new migration:
-//   1. Create drizzle/migrations/0002_Short_Description.sql
+//   1. Create drizzle/migrations/NNNN_Short_Description.sql (the next number in sequence)
 //   2. Write your DDL, then add the tracking INSERT at the end:
 //      INSERT INTO __drizzle_migrations (hash, created_at)
-//      SELECT '0002_Short_Description', (unixepoch() * 1000)
-//      WHERE NOT EXISTS (SELECT 1 FROM __drizzle_migrations WHERE hash = '0002_Short_Description');
-//   3. Run: npm run db:migrate:both
+//      SELECT 'NNNN_Short_Description', (unixepoch() * 1000)
+//      WHERE NOT EXISTS (SELECT 1 FROM __drizzle_migrations WHERE hash = 'NNNN_Short_Description');
+//   3. Run: npm run db:migrate   (production: the user runs npm run db:migrate:remote)
+// Full rules: .claude/skills/db-migration/SKILL.md
 
 import { execFileSync } from 'node:child_process'
 import { readdirSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { exitOnHelp } from './lib/cli-help.mjs'
+import { databaseName } from './lib/db-name.mjs'
 
 exitOnHelp(import.meta.url)
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 
-// REPLACE: Change 'app-db' to match database_name in wrangler.toml (or set DB_NAME).
-const DATABASE_NAME = process.env.DB_NAME || 'app-db'
+const DATABASE_NAME = databaseName()
 const MIGRATIONS_DIR = process.env.MIGRATIONS_DIR || join(__dirname, '..', 'drizzle', 'migrations')
 const BASELINE = '0001_Initial_Database_Creation.sql'
 

@@ -3,8 +3,8 @@
 export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 /** Trimmed, lowercased address when it is well-formed; null otherwise. */
-export function usableEmail(raw: string | null | undefined): string | null {
-  const email = raw?.trim().toLowerCase() ?? ''
+export function usableEmail(raw: unknown): string | null {
+  const email = typeof raw === 'string' ? raw.trim().toLowerCase() : ''
   if (!email || !EMAIL_PATTERN.test(email)) return null
   return email
 }

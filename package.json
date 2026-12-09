@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "setup": "node scripts/setup.mjs",
     "help": "node scripts/help.mjs",
     "dev": "bash scripts/dev.sh",
     "build": "nuxt build",

@@ -6,7 +6,8 @@ export default defineEventHandler((event) => {
   const config = useRuntimeConfig(event)
   const clientId = config.googleClientId
   if (!clientId) {
-    throw createError({ statusCode: 500, message: 'Google OAuth not configured' })
+    // Not an error page: a fresh clone runs without Google, and /login explains what to do.
+    return sendRedirect(event, '/login?error=google_not_configured')
   }
 
   const requestUrl = getRequestURL(event)
@@ -36,8 +37,6 @@ export default defineEventHandler((event) => {
   url.searchParams.set('response_type', 'code')
   url.searchParams.set('scope', 'openid email profile')
   url.searchParams.set('state', issueOAuthState(event, query.redirect))
-  url.searchParams.set('access_type', 'offline')
-  url.searchParams.set('prompt', 'consent')
   if (hint) url.searchParams.set('login_hint', hint)
 
   return sendRedirect(event, url.toString())

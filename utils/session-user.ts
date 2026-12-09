@@ -9,6 +9,7 @@ export interface SessionUser {
   name: string | null
   role: UserRole
   hasPassword: boolean
+  canResetPassword: boolean
 }
 
 export interface SessionResponse {

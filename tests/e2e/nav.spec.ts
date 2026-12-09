@@ -29,10 +29,12 @@ test.describe('navigation @mobile', () => {
     await expect(page).toHaveURL(/\/account$/)
   })
 
-  test('footer links resolve', async ({ page }) => {
-    for (const path of ['/privacy', '/terms', '/about']) {
-      const res = await page.goto(path)
-      expect(res?.status()).toBe(200)
+  test('footer links reach their pages', async ({ page }) => {
+    for (const [name, path] of [['Privacy', '/privacy'], ['Terms', '/terms'], ['About', '/about']] as const) {
+      await page.goto('/')
+      await page.getByRole('navigation', { name: 'Footer' }).getByRole('link', { name }).click()
+      await expect(page).toHaveURL(new RegExp(`${path}$`))
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
     }
   })
 })

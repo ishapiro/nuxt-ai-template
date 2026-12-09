@@ -5,6 +5,7 @@ import { hashPassword } from '~/server/utils/password'
 import { recordPasswordEvent } from '~/server/utils/password-events'
 import { usableEmail } from '~/utils/email-address'
 import { validatePasswordPair } from '~/utils/password-policy'
+import { textOf } from '~/utils/text-input'
 
 const NAME_MAX = 100
 
@@ -14,7 +15,7 @@ export default defineEventHandler(async (event) => {
   const session = await requireAdmin(event)
   const db = useDb(event)
 
-  const body = await readBody<{ email?: string; name?: string; role?: unknown; password?: string; confirmPassword?: string } | null>(event)
+  const body = await readBody<{ email?: unknown; name?: unknown; role?: unknown; password?: unknown; confirmPassword?: unknown } | null>(event)
   const email = usableEmail(body?.email)
   if (!email) {
     throw createError({ statusCode: 422, data: { errors: { email: 'A valid email is required' } } })
@@ -26,15 +27,15 @@ export default defineEventHandler(async (event) => {
       ? (body.role as UserRole)
       : (() => { throw createError({ statusCode: 422, message: `role must be one of: ${USER_ROLES.join(', ')}` }) })()
 
-  const name = body?.name?.trim() || null
+  const name = textOf(body?.name).trim() || null
   if (name && name.length > NAME_MAX) {
     throw createError({ statusCode: 422, data: { errors: { name: `Use at most ${NAME_MAX} characters` } } })
   }
 
   // Optional: an account created without one still signs in with Google or an emailed code.
-  const password = body?.password ?? ''
+  const password = textOf(body?.password)
   if (password) {
-    const errors = validatePasswordPair(password, body?.confirmPassword ?? '', { email })
+    const errors = validatePasswordPair(password, textOf(body?.confirmPassword), { email })
     if (Object.keys(errors).length) throw createError({ statusCode: 422, data: { errors } })
   }
 

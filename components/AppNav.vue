@@ -4,10 +4,10 @@
     class="sticky top-0 z-40 border-b border-t-[3px] border-slate-200 border-t-blue-600 bg-white/95 shadow-sm backdrop-blur"
   >
     <div class="mx-auto flex h-16 min-h-[64px] w-full max-w-[1400px] items-center justify-between px-4 sm:px-6 lg:px-8">
-      <!-- REPLACE: Update the logo mark and "App Name" text -->
+      <!-- REPLACE: the logo mark. The name comes from APP_NAME in nuxt.config.ts. -->
       <NuxtLink to="/" class="flex min-h-[44px] items-center gap-2 font-semibold text-slate-800" data-test="nav-home">
-        <span class="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-600 text-sm font-bold text-white">A</span>
-        <span class="text-lg font-semibold text-blue-700">App Name</span>
+        <span class="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-600 text-sm font-bold text-white">{{ appName.charAt(0) }}</span>
+        <span class="text-lg font-semibold text-blue-700">{{ appName }}</span>
       </NuxtLink>
 
       <!-- Desktop nav -->
@@ -44,20 +44,17 @@
           </button>
           <div
             v-show="accountOpen"
-            role="menu"
             data-test="nav-account-menu"
             class="absolute right-0 mt-2 w-56 rounded-xl border border-slate-200 bg-white p-1 shadow-lg"
           >
             <p class="truncate px-3 py-2 text-xs text-slate-500">{{ user.email }}</p>
             <NuxtLink
               to="/account"
-              role="menuitem"
               data-test="nav-account-link"
               class="flex min-h-[44px] items-center rounded-lg px-3 text-sm text-slate-700 hover:bg-slate-100"
             >My account</NuxtLink>
             <a
               href="/api/auth/logout"
-              role="menuitem"
               data-test="nav-sign-out"
               class="flex min-h-[44px] items-center rounded-lg px-3 text-sm text-slate-700 hover:bg-slate-100"
             >Sign out</a>
@@ -65,7 +62,7 @@
         </div>
 
         <NuxtLink
-          v-else-if="!pending"
+          v-else-if="sessionKnown"
           to="/login"
           data-test="nav-sign-in"
           class="ml-2 inline-flex min-h-[44px] items-center justify-center rounded-lg bg-blue-600 px-4 text-sm font-medium text-white hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
@@ -120,7 +117,7 @@
         </template>
 
         <NuxtLink
-          v-else-if="!pending"
+          v-else-if="sessionKnown"
           to="/login"
           data-test="nav-mobile-sign-in"
           class="mt-1 inline-flex min-h-[44px] touch-manipulation items-center justify-center rounded-lg bg-blue-600 px-4 py-3 text-sm font-medium text-white hover:bg-blue-700 active:bg-blue-800"
@@ -143,10 +140,14 @@ const mobileOpen = ref(false)
 const accountOpen = ref(false)
 const navRoot = ref<HTMLElement | null>(null)
 
-// Client-only (see CLAUDE.md → server: false); `pending` hides the Sign in button until the
-// session is known, so a signed-in visitor doesn't see it flash.
-const { data, pending } = useApiFetch<SessionResponse>('/api/auth/session', { key: SESSION_KEY, server: false })
+const { appName } = useRuntimeConfig().public
+
+// Client-only (see CLAUDE.md → server: false), so the request has not even started during SSR
+// and hydration: status is 'idle', then 'pending'. Sign in is shown only once the answer is in,
+// so a signed-in visitor never sees it flash.
+const { data, status } = useApiFetch<SessionResponse>('/api/auth/session', { key: SESSION_KEY, server: false })
 const user = computed(() => data.value?.user ?? null)
+const sessionKnown = computed(() => status.value === 'success' || status.value === 'error')
 const initial = computed(() => (user.value?.name || user.value?.email || '?').charAt(0).toUpperCase())
 
 // Any navigation — a link in either menu, the back button — closes both menus.
@@ -163,10 +164,13 @@ function closeOnOutsideClick(event: MouseEvent) {
   accountOpen.value = false
 }
 
+// Focus goes back to the button that opened the menu, or a keyboard user is left nowhere.
 function closeOnEscape(event: KeyboardEvent) {
   if (event.key !== 'Escape') return
+  const opener = accountOpen.value ? '[data-test="nav-account-button"]' : mobileOpen.value ? '[data-test="nav-mobile-toggle"]' : null
   mobileOpen.value = false
   accountOpen.value = false
+  if (opener) navRoot.value?.querySelector<HTMLElement>(opener)?.focus()
 }
 
 onMounted(() => {

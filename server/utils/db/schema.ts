@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm'
 import { index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core'
 
 // Extend this schema as your app grows. Every change gets a hand-written migration in
@@ -27,12 +28,14 @@ export const users = sqliteTable('users', {
   // SessionPayload and from every user select that feeds a response.
   passwordHash: text('password_hash'),
   // Copied into every session token and compared on every request (server/utils/auth.ts), so
-  // bumping it signs the account out everywhere. Bumped on disable, delete and any password change.
+  // bumping it signs the account out everywhere. Bumped on disable, delete, role change and any password change.
   sessionVersion: integer('session_version').notNull().default(0),
 }, (table) => [
   // The admin user list orders by created_at or last_login_at.
   index('users_created_idx').on(table.createdAt),
   index('users_last_login_idx').on(table.lastLoginAt),
+  // Admin rows only, for the last-admin guard (server/utils/last-admin.ts).
+  index('users_admin_idx').on(table.id).where(sql`${table.role} = 'admin'`),
 ])
 
 export type User = typeof users.$inferSelect

@@ -1,56 +1,63 @@
-# Copy this file to wrangler.toml and fill in the REPLACE_* values.
-# wrangler.toml is gitignored — never commit it with real values.
+# Your Worker's configuration. `npm run setup` copies this file to wrangler.toml, which is
+# gitignored because it will hold your account's IDs. Never commit wrangler.toml.
+#
+# As shipped, this file is enough to run locally (`npm run dev`) with no Cloudflare account.
+# The lines marked REPLACE matter only when you deploy. README → "Connect Cloudflare and Google".
 
-# REPLACE_APP_NAME: short slug, lowercase, hyphens only (e.g. "my-app")
-name = "REPLACE_APP_NAME"
+# REPLACE: your Worker's name — lowercase letters, numbers and hyphens (e.g. "my-app").
+name = "my-app"
 main = ".output/server/index.mjs"
 compatibility_date = "2026-10-01"
 compatibility_flags = ["nodejs_compat"]
 workers_dev = true
 
-# REPLACE_YOUR_DOMAIN: your production domain (e.g. "myapp.example.com")
-# Remove this [[routes]] section AND the [vars] section below together if you
-# don't have a custom domain yet — see comment on [vars] for why they're paired.
-[[routes]]
-pattern = "REPLACE_YOUR_DOMAIN"
-custom_domain = true
-
 [assets]
 directory = ".output/public"
 
-# custom_domain = true (above) makes the Worker's request origin resolve incorrectly
-# for Google OAuth: locally it resolves to REPLACE_YOUR_DOMAIN instead of localhost,
-# and in production it resolves with http:// instead of https://. This override
-# forces the correct production origin. Remove together with [[routes]] above if
-# you don't have a custom domain.
+# ─── Custom domain (optional) ─────────────────────────────────────────────────
+# Without this block the app is served at https://<name>.<your-subdomain>.workers.dev.
+# To use your own domain (it must be on Cloudflare), uncomment the block AND the
+# NUXT_OAUTH_REDIRECT_ORIGIN line in [vars] below — the two go together.
+# [[routes]]
+# pattern = "REPLACE_YOUR_DOMAIN"
+# custom_domain = true
+
+# Production's non-secret settings. (Local values live in .dev.vars.)
 [vars]
-NUXT_OAUTH_REDIRECT_ORIGIN = "https://REPLACE_YOUR_DOMAIN"
 # Production names itself. A deployment without NUXT_APP_ENV is treated as neither production
 # nor a developer machine (utils/app-env.ts).
 NUXT_APP_ENV = "production"
-# Sender for sign-in codes. Must be on a domain onboarded to Cloudflare Email Sending.
+# REPLACE: the sender for sign-in codes. Must be on a domain onboarded to Cloudflare Email
+# Sending (README → "Email backend").
 NUXT_EMAIL_FROM = "no-reply@REPLACE_YOUR_DOMAIN"
-# Not secrets — but the API token is: `wrangler secret put NUXT_CLOUDFLARE_API_TOKEN`.
+# Required with custom_domain = true, which makes the Worker see the wrong origin (the
+# production domain when run locally, http:// instead of https:// in production) and so breaks
+# Google sign-in. The exact origin people use, no trailing slash.
+# NUXT_OAUTH_REDIRECT_ORIGIN = "https://REPLACE_YOUR_DOMAIN"
+# Optional, for /admin/database (README → "Database Performance page"). Not secrets — but the
+# API token is: `npx wrangler secret put NUXT_CLOUDFLARE_API_TOKEN`.
 # NUXT_CLOUDFLARE_ACCOUNT_ID = "REPLACE_ACCOUNT_ID"
 # NUXT_CLOUDFLARE_D1_DATABASE_ID = "REPLACE_DB_ID"
 
-# Secrets — never in this file. Set each once with `wrangler secret put <NAME>`:
-#   NUXT_GOOGLE_CLIENT_ID, NUXT_GOOGLE_CLIENT_SECRET, NUXT_SESSION_SECRET
+# Secrets — never in this file. Set each once with `npx wrangler secret put <NAME>`:
+#   NUXT_SESSION_SECRET, NUXT_GOOGLE_CLIENT_ID, NUXT_GOOGLE_CLIENT_SECRET
 
-# Cloudflare Email Sending (README → Email backend). No API key: the binding is authorized by
-# this Worker's account. Under `wrangler dev` it is simulated (logged, not delivered); add
-# `remote = true` here temporarily to send real mail from local dev.
+# Cloudflare Email Sending. No API key: the binding is authorized by this Worker's account.
+# Under `wrangler dev` it is simulated (logged, not delivered); add `remote = true` here
+# temporarily to send real mail from local dev.
 [[send_email]]
 name = "EMAIL"
 
-# D1 Database
-# After running `wrangler d1 create app-db`, paste the database_id here.
+# D1 database. The scripts read database_name from here, so this is the one place to rename it.
+# Keep binding = "app_db": the code looks the database up by that name.
+# REPLACE database_id with the id printed by `npx wrangler d1 create <database_name>`
+# (only needed to deploy; local dev ignores it).
 [[d1_databases]]
 binding = "app_db"
 database_name = "app-db"
 database_id = "REPLACE_DB_ID"
 
-# R2 Object Storage (uncomment when you need file storage)
+# R2 object storage (uncomment when you need file storage)
 # [[r2_buckets]]
 # binding = "app_bucket"
 # bucket_name = "REPLACE_BUCKET_NAME"

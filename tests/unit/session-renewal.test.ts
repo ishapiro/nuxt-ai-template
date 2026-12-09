@@ -32,7 +32,7 @@ describe('sessionRenewalDue', () => {
 })
 
 describe('signedInAt', () => {
-  const base = { sub: 7, email: 'a@example.test', name: null, phone: null, role: 'user' as const, ver: 0, method: 'email' as const }
+  const base = { sub: 7, email: 'a@example.test', name: null, role: 'user' as const, ver: 0, method: 'email' as const }
 
   it('is stamped at sign-in', async () => {
     const before = Math.floor(Date.now() / 1000)

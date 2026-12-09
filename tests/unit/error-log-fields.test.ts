@@ -25,8 +25,8 @@ describe('errorLogFields', () => {
   })
 
   it('carries the context a re-throwing route attached', () => {
-    const err = Object.assign(new Error('Request contains an invalid argument.'), { data: { message: 'x', context: { city: 'Lakewood', state: 'NJ' } } })
-    expect(errorLogFields(err).detail.context).toEqual({ city: 'Lakewood', state: 'NJ' })
+    const err = Object.assign(new Error('Request contains an invalid argument.'), { data: { message: 'x', context: { plan: 'pro', attempt: 2 } } })
+    expect(errorLogFields(err).detail.context).toEqual({ plan: 'pro', attempt: 2 })
     expect(errorLogFields(new Error('boom')).detail.context).toBeUndefined()
   })
 
@@ -36,14 +36,14 @@ describe('errorLogFields', () => {
 })
 
 describe('errorLogRow', () => {
-  const d1 = new Error('D1_ERROR: no such column: attention_at: SQLITE_ERROR')
-  const drizzle = new Error('Failed query: insert into "work_items" (…) values (…)\nparams: portal,8', { cause: d1 })
+  const d1 = new Error('D1_ERROR: no such column: archived_at: SQLITE_ERROR')
+  const drizzle = new Error('Failed query: insert into "projects" (…) values (…)\nparams: demo,8', { cause: d1 })
 
   it('leads with the D1 reason a task or hook would otherwise drop', () => {
-    const row = errorLogRow({ source: 'work-items', message: 'portal item', error: drizzle, detail: { threadId: 8 } })
-    expect(row.message.startsWith('portal item: D1_ERROR: no such column: attention_at')).toBe(true)
+    const row = errorLogRow({ source: 'sync', message: 'project sync', error: drizzle, detail: { projectId: 8 } })
+    expect(row.message.startsWith('project sync: D1_ERROR: no such column: archived_at')).toBe(true)
     expect(row.message).toContain('Failed query: insert')
-    expect(JSON.parse(row.detail ?? '{}')).toEqual({ threadId: 8, cause: 'D1_ERROR: no such column: attention_at: SQLITE_ERROR' })
+    expect(JSON.parse(row.detail ?? '{}')).toEqual({ projectId: 8, cause: 'D1_ERROR: no such column: archived_at: SQLITE_ERROR' })
   })
 
   it('leaves a row without an error exactly as before', () => {

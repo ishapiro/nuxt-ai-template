@@ -222,6 +222,8 @@ async function runAction(action: () => Promise<unknown>, success: string) {
     // The list page shows role and status too.
     clearNuxtData('admin-users')
     await refresh()
+    // Renaming yourself: the nav and footer show the name from the session.
+    if (isSelf.value) await refreshNuxtData(SESSION_KEY)
   } catch (err: unknown) {
     actionError.value = apiErrorMessage(err, 'That did not work. Please try again.')
   } finally {

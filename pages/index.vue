@@ -8,7 +8,7 @@
       </p>
       <h1 class="mt-4 text-4xl font-bold tracking-tight text-slate-900 sm:text-5xl">
         <!-- REPLACE: Your app's headline -->
-        Welcome to App Name
+        Welcome to {{ appName }}
       </h1>
       <p class="mx-auto mt-6 max-w-reading text-lg text-slate-600 leading-relaxed">
         <!-- REPLACE: Your app's value proposition -->
@@ -21,7 +21,7 @@
           data-test="home-cta"
           class="inline-flex min-h-[44px] touch-manipulation items-center justify-center rounded-xl bg-blue-600 px-8 py-3 text-base font-medium text-white hover:bg-blue-700 active:bg-blue-800 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
         >
-          {{ user ? 'Go to my account' : 'Sign in' }}
+          {{ user ? 'Go to my account' : sessionKnown ? 'Sign in' : 'Get started' }}
         </NuxtLink>
         <NuxtLink
           to="/about"
@@ -68,6 +68,11 @@
 <script setup lang="ts">
 import { SESSION_KEY, type SessionResponse } from '~/utils/session-user'
 
-const { data } = useApiFetch<SessionResponse>('/api/auth/session', { key: SESSION_KEY, server: false })
+const { appName } = useRuntimeConfig().public
+
+// Fetched on the client only, so until the answer is in the button stays neutral instead of
+// flashing "Sign in" at someone who is signed in.
+const { data, status } = useApiFetch<SessionResponse>('/api/auth/session', { key: SESSION_KEY, server: false })
 const user = computed(() => data.value?.user ?? null)
+const sessionKnown = computed(() => status.value === 'success' || status.value === 'error')
 </script>

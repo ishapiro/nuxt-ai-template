@@ -1,12 +1,13 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-// A source scan, like tests/api/reply-to-routing.test.ts, because the failure mode has no error
-// to assert on. `useApiFetch` makes `key` mandatory, and a pinned key is exactly what stops Nuxt
-// from reacting to a ref/getter URL: `useFetch` folds the request into its AUTO-generated key and
-// watches `[...watchSources, _fetchOptions]` — never `_request` itself. So a reactive URL under a
-// constant key fetched once and then rendered the first URL's data forever, silently. Both
-// /admin/analytics' start-date filter and /admin/errors' source tabs shipped broken that way.
+// A source scan, because the failure mode has no error to assert on and the composable needs a
+// Nuxt runtime to execute. `useApiFetch` makes `key` mandatory, and a pinned key is exactly what
+// stops Nuxt from reacting to a ref/getter URL: `useFetch` folds the request into its
+// AUTO-generated key and watches `[...watchSources, _fetchOptions]` — never `_request` itself.
+// So a reactive URL under a constant key fetches once and then renders the first URL's data
+// forever, silently (the source tabs on /admin/errors are the page that depends on this). The
+// behaviour itself is covered end to end by tests/e2e/admin-errors.spec.ts.
 const SOURCE = readFileSync(join(process.cwd(), 'composables/useApi.ts'), 'utf8')
 
 describe('useApiFetch reactive URL', () => {

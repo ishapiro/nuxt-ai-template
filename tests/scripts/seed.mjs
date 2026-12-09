@@ -7,17 +7,16 @@
 
 import { execFileSync } from 'node:child_process'
 import { exitOnHelp } from '../../scripts/lib/cli-help.mjs'
+import { databaseName } from '../../scripts/lib/db-name.mjs'
 import { SEED_USERS, TEST_STATE } from './test-env.mjs'
 
 exitOnHelp(import.meta.url)
 
-// method 'test' passes the admin-must-use-Google rule (server/utils/auth.ts), so no Google
-// account is needed to sign in as the seeded admin.
 const statements = Object.values(SEED_USERS).map(({ email, name, role }) => `
 INSERT INTO users (email, name, google_sub, role, created_at, session_version)
 VALUES ('${email}', '${name}', 'pending:seed-${email}', '${role}', unixepoch(), 0)
 ON CONFLICT(email) DO UPDATE SET name = excluded.name, role = excluded.role,
   disabled_at = NULL, deleted_at = NULL, password_hash = NULL;`).join('\n')
 
-execFileSync('npx', ['wrangler', 'd1', 'execute', 'app-db', '--local', '--persist-to', TEST_STATE, '--command', statements], { stdio: ['ignore', 'ignore', 'inherit'] })
+execFileSync('npx', ['wrangler', 'd1', 'execute', databaseName(), '--local', '--persist-to', TEST_STATE, '--command', statements], { stdio: ['ignore', 'ignore', 'inherit'] })
 console.log(`[seed] Seeded ${Object.keys(SEED_USERS).length} test accounts.`)

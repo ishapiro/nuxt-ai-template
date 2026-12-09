@@ -50,13 +50,3 @@ export async function cfGraphqlQuery<T>(
   if (!body.data) return { ok: false, reason: 'no-data' }
   return { ok: true, data: body.data }
 }
-
-// Thin `T | null` wrapper for callers that don't distinguish failure modes.
-export async function cfGraphql<T>(
-  config: CfGraphqlConfig,
-  query: string,
-  variables: Record<string, unknown>,
-): Promise<T | null> {
-  const result = await cfGraphqlQuery<T>(config, query, variables)
-  return result.ok ? result.data : null
-}
