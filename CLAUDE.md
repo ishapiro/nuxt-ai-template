@@ -1,289 +1,99 @@
-# CLAUDE.md — AI Coding Instructions for This Project
+# CLAUDE.md: rules for AI coding assistants (and people)
 
-This file tells AI coding assistants (Claude, GitHub Copilot, etc.) how to work in this codebase.
-Read this before writing any code.
+> `AGENTS.md` is a symlink to this file, so every coding agent reads the same rules. Edit `CLAUDE.md` only. Each rule is
+> one line, plus what enforces it and the `doc/architecture.md` section with the reasoning. Read that section before
+> changing the area.
 
----
+**Stack:** Nuxt 4 (Vue 3, `<script setup lang="ts">`), Tailwind, Cloudflare Workers + D1, Drizzle (schema) + native D1 via
+Drizzle at runtime, `jose` JWT sessions, Cloudflare Email Sending. Setup and features: `README.md`.
 
-## Tech Stack
-
-| Layer | Technology |
-|---|---|
-| Framework | Nuxt 4, Vue 3 Composition API, TypeScript |
-| Styling | **Tailwind CSS only** (see Styling section) |
-| Database | Cloudflare D1 (SQLite), Drizzle ORM for schema, native D1 API at runtime |
-| Hosting | Cloudflare Workers (via Wrangler) |
-| Auth | Google OAuth + custom JWT sessions (`jose` library) |
-| Package scripts | See `package.json` — use `npm run` commands, not raw wrangler/nuxt calls |
-
-Reference project (canonical patterns): `~/drvax-code-local/Backtick`
+**Skills to load:** schema or migration → `db-migration` · running or writing tests → `testing`.
 
 ---
 
-## 1. Code Clarity First
-
-**Prefer readable code over micro-optimizations. A future reader (human or AI) should understand the code immediately.**
-
-- Use descriptive variable and function names. `userRows` not `r`. `redirectUri` not `u`.
-- Explicit TypeScript types everywhere. Never use `any` — use `unknown` and narrow it.
-- Short, single-purpose functions with names that describe what they do.
-- Comments only when the **WHY** is non-obvious: hidden constraints, subtle invariants, workarounds for specific bugs. Never write comments that describe WHAT the code does — well-named identifiers do that.
-- No premature abstractions. Three similar lines is better than a helper function used once.
-- No speculative features. Build only what was asked for.
-
----
-
-## 2. Styling — Tailwind CSS Only
-
-**Every visual property must be expressed as Tailwind utility classes. No exceptions.**
-
-- No `<style>` blocks in Vue files.
-- No `style=""` inline attributes.
-- No custom CSS files (except `assets/css/main.css` for `@tailwind` directives and minimal `@layer base` resets).
-- No CSS-in-JS, no CSS modules.
-- Use `@apply` in `main.css` only for truly global base styles (body, html, ::selection).
-- Use Tailwind's `prose` class for rich-text/markdown content.
-- Touch targets: always `min-h-[44px]` on interactive elements. Add `touch-manipulation` to prevent tap delay.
-- Responsive: mobile-first with `sm:`, `md:`, `lg:` prefixes.
-- Brand color: `blue-600` / `blue-700`. Backgrounds: `slate-50`. Text: `slate-800` / `slate-900`.
-
----
-
-## 3. Vue / Nuxt Conventions
-
-### Always `<script setup lang="ts">`
-
-Never use the Options API. Every page and component uses the Composition API:
-
-```vue
-<script setup lang="ts">
-// definePageMeta must be the first statement in pages
-definePageMeta({ middleware: ['auth'] })
-</script>
-```
-
-### Data loading with `useFetch`
-
-Always supply an explicit `key:` so Nuxt can cache and invalidate correctly.
-
-```ts
-const { data, pending } = await useFetch<ResponseType>('/api/some-resource', {
-  key: 'resource-context',
-})
-```
-
-Key naming: `'resource-pagename'` or `'resource-context'`. For dynamic keys: `key: () => \`admin-item-${id.value}\``.
-
-### `server: false` on protected pages
-
-All `useFetch` calls on protected pages (pages using `middleware: ['auth']`) **must** include `server: false`:
-
-```ts
-const { data } = useFetch('/api/my-resource', { key: 'my-key', server: false })
-```
-
-Why: Cloudflare Workers with `custom_domain = true` causes SSR sub-requests to hit the production Worker even in local dev, returning stale or errored data.
-
-### `$fetch` for mutations (POST / PUT / PATCH / DELETE)
-
-Use `$fetch` (not `useFetch`) for imperative write operations:
-
-```ts
-const result = await $fetch<{ id: number }>('/api/items', {
-  method: 'POST',
-  body: { name: name.value.trim() },
-})
-```
-
-### Cache invalidation before navigation
-
-After any mutation that changes data shown on another page, clear the cache before navigating:
-
-```ts
-clearNuxtData('resource-context')   // discard and re-fetch on next visit
-await navigateTo('/items')
-
-// To refresh without navigating:
-await refreshNuxtData('resource-context')
-```
-
-### Route params
-
-```ts
-const route = useRoute()
-const itemId = computed(() => route.params.id as string)
-```
-
-### Navigation
-
-Always `await navigateTo(...)`. In `onMounted` callbacks where you can't await: `navigateTo(...)` without await.
-
----
-
-## 4. Authentication Pattern
-
-**Use non-global middleware. Global middleware breaks local dev with Cloudflare custom domains.**
-
-### Protecting a page
-
-```ts
-// In the page's <script setup>
-definePageMeta({ middleware: ['auth'] })
-
-// Then use server: false on all useFetch calls in that page
-const { data } = useFetch('/api/my-data', { key: 'my-key', server: false })
-```
-
-### Protecting an admin page
-
-```ts
-definePageMeta({ middleware: ['auth', 'admin'] })
-// auth middleware must run first
-```
-
-### Server-side route protection
-
-```ts
-// In any server/api/*.ts route handler
-import { requireSession, requireAdmin } from '~/server/utils/auth'
-
-export default defineEventHandler(async (event) => {
-  const session = await requireSession(event)   // throws 401 if not authenticated
-  // session.sub = user id, session.role = 'admin' | 'user'
-})
-```
-
-### Why non-global middleware
-
-`middleware/auth.global.ts` (global) runs on every SSR render and its `useFetch('/api/auth/session')` sub-request resolves to the custom domain (e.g. `myapp.example.com`) even on `localhost:8787` — hitting the production Worker and causing 500 errors. Non-global middleware with `server: false` runs only on the client, avoiding this.
-
----
-
-## 5. Database (D1 + Drizzle)
-
-### Schema changes
-
-1. Edit `server/utils/db/schema.ts`
-2. Run `npm run db:generate` — creates a SQL file in `drizzle/migrations/`
-3. Append the tracking INSERT to the generated file:
-   ```sql
-   INSERT INTO __drizzle_migrations (hash, created_at)
-   SELECT '000N_Short_Description', (unixepoch() * 1000)
-   WHERE NOT EXISTS (SELECT 1 FROM __drizzle_migrations WHERE hash = '000N_Short_Description');
-   ```
-4. Run `npm run db:migrate` (local) and `npm run db:migrate:remote` (production)
-
-### Runtime queries
-
-Use `useDb(event)` from `server/utils/db/index.ts` — never access the D1 binding directly:
-
-```ts
-import { eq } from 'drizzle-orm'
-import { users } from '~/server/utils/db/schema'
-
-const db = useDb(event)
-const [user] = await db.select().from(users).where(eq(users.id, session.sub)).limit(1)
-```
-
-### SQLite DDL limitations
-
-D1 is SQLite. SQLite does **not** support:
-- `ALTER TABLE ... DROP COLUMN`
-- `ALTER TABLE ... RENAME COLUMN`
-
-To rename or drop a column: create a new table → copy data → drop old table → rename new table.
-
----
-
-## 6. Deployment
-
-```bash
-npm run dev                    # local dev (migrates, builds, starts Wrangler)
-npm run build                  # production build only
-npm run deploy                 # build + deploy to Cloudflare
-
-npm run db:migrate             # apply migrations locally
-npm run db:migrate:remote      # apply migrations to production
-npm run db:migrate:both        # apply to both environments
-
-npm run db:generate            # generate SQL from schema changes
-npm run db:set-admin           # promote a user to admin (local)
-npm run db:backup              # export local D1 data to SQL
-npm run db:backup:remote       # export production D1 data to SQL
-npm run db:restore             # restore from SQL backup
-npm run db:studio              # open Drizzle Studio (requires DRIZZLE_DB_URL)
-npm run db:tables              # list tables in local D1
-npm run db:users               # list users in local D1
-```
-
-### Environment variables
-
-Local: `.dev.vars` (gitignored, read by Wrangler)
-Production: `wrangler secret put NUXT_VARIABLE_NAME`
-
-Key variables:
-- `NUXT_GOOGLE_CLIENT_ID` / `NUXT_GOOGLE_CLIENT_SECRET` — Google OAuth
-- `NUXT_SESSION_SECRET` — JWT signing key (32+ random bytes)
-- `NUXT_OAUTH_REDIRECT_ORIGIN` — overrides the derived OAuth redirect origin; required whenever
-  `wrangler.toml` has `[[routes]]` with `custom_domain = true` (the default). `http://localhost:8787`
-  locally (`.dev.vars`), `https://YOUR_DOMAIN` in production (`wrangler.toml` `[vars]`)
-- `NUXT_APP_ENV` — set to `development` locally, leave blank in production
-
----
-
-## 7. Known Build Quirks
-
-### "Duplicated imports useAppConfig" warning
-
-Filtered in `nuxt.config.ts` via `nitro.imports.warn`. Root cause: a bug in `unimport`'s `dedupeImports` with Nuxt 4 + Cloudflare Workers. Safe to ignore; the filter keeps build output clean.
-
-### `@cloudflare/unenv-preset` sideEffects patch
-
-The `postinstall` script in `package.json` removes `sideEffects: false` from `@cloudflare/unenv-preset/package.json`. Without this, Wrangler floods the terminal with "ignored-bare-import" warnings. Run `npm install` once to apply.
-
-### `nuxt:module-preload-polyfill` rollup warning
-
-Suppressed in `nuxt.config.ts` via `vite.build.rollupOptions.onwarn`. This is a Nuxt internal plugin that doesn't emit sourcemaps — the warning is harmless.
-
-### OAuth redirect_uri broken by `custom_domain = true`
-
-Same root cause as "Why non-global middleware" (section 4) but affects
-`getRequestURL(event).origin` in `server/api/auth/google.get.ts` and
-`server/api/auth/callback.get.ts` instead of `useFetch` sub-requests: with `custom_domain = true`
-in `wrangler.toml`, the derived origin is wrong both locally (resolves to the production domain)
-and in production (resolves with `http://` instead of `https://`), breaking Google's
-`redirect_uri` validation. Fixed via `NUXT_OAUTH_REDIRECT_ORIGIN` (see `server/utils/oauth-redirect.ts`
-and the "Environment variables" section above) — already pre-configured in
-`.dev.vars.example` and `wrangler.toml.example`. Do not remove this override unless you've also
-removed `[[routes]]`/`custom_domain = true`.
-
----
-
-## 8. File Naming and Structure
-
-```
-server/api/             # Backend routes — filename = HTTP method (e.g. users.get.ts, users.post.ts)
-server/api/[resource]/  # Resource-specific routes
-server/utils/           # Server-only utilities (auth, db, session)
-server/middleware/       # Server middleware (runs on every request)
-middleware/             # Client-side route middleware (auth gates)
-components/             # Reusable Vue components
-pages/                  # Nuxt page components (file-based routing)
-layouts/                # Nuxt layout components
-composables/            # Vue composables (useXxx pattern)
-utils/                  # Client-side utility functions
-```
-
----
-
-## 9. Adding New Features Checklist
-
-When asked to add a new page or API endpoint:
-
-- [ ] New page: uses `<script setup lang="ts">`, adds `definePageMeta` if protected
-- [ ] Protected page: `server: false` on all `useFetch` calls
-- [ ] New API route: uses `requireSession()` or `requireAdmin()` from `server/utils/auth.ts`
-- [ ] New DB table: schema change → `db:generate` → tracking INSERT → `db:migrate`
-- [ ] Styling: Tailwind only — no `<style>` blocks, no inline styles
-- [ ] Types: explicit TypeScript types, no `any`
-- [ ] Only builds what was asked — no extra features, no premature abstractions
+## 0. Working rules
+- Build only what was asked. No speculative features, no single-use abstractions, no refactoring beside the change.
+- Explicit TypeScript types; never `any` (use `unknown` and narrow). Descriptive names over comments; comment only a
+  non-obvious *why*.
+- Verify before hand-off: `npm run lint`, `npm run typecheck`, `npm run test:unit`, plus `test:api`/`test:e2e` for the
+  area you touched (`testing` skill).
+
+## 1. Cloudflare and deploys (CRITICAL)
+- **Ask first** before anything that reaches Cloudflare's servers: `--remote`/`:remote` scripts, `wrangler secret put`,
+  any remote D1/R2/KV write. Approval covers one run. Local work needs none. Standing exception: the read-only
+  `npm run db:migrate:check`.
+- **Never run `npm run deploy`.** The user deploys. Before hand-off, run `npm run db:migrate:check` (exit 2 = pending)
+  and tell the user if production needs `npm run db:migrate:remote` first.
+- A named `[env.*]` in `wrangler.toml` inherits **no** bindings or vars. Repeat every block there. §7.
+
+## 2. Scripts
+- `npm run <script>` only, never wrangler/nuxt directly. `npm run help` lists them. A new script gets an entry in
+  `scripts/lib/script-catalog.mjs`.
+- Every script answers `-- --help` with no side effects: node calls `exitOnHelp(import.meta.url)` first, bash calls
+  `exit_on_help "$0" "$@"`. Keep the header comment current. **No `&&`/`;` chains** in `package.json`; put them in a
+  script file (`tests/unit/cli-help.test.ts`). §1.
+
+## 3. Styling: Tailwind only
+- No `<style>`, no `style=""`, no CSS files beyond `assets/css/main.css` (directives plus `html`/`body` base).
+- Mobile-first; interactive elements `min-h-[44px]` + `touch-manipulation`. Brand `blue-600/700`, page `slate-50`, text
+  `slate-800/900`. Status: red error, emerald success, amber warning.
+- Selectors for tests: `data-test="…"` on anything a test touches.
+
+## 4. Vue / Nuxt
+- Auth: non-global middleware only, `definePageMeta({ middleware: ['auth'] })`, admin `['auth', 'admin']` (order
+  matters). **Never** `*.global.ts`. Every fetch on an `auth` page sets `server: false`. §3.
+- **Never call `$fetch`/`useFetch`/`useLazyFetch` in app code.** Use `apiFetch` (writes) / `useApiFetch` (reads) from
+  `composables/useApi.ts`, with the response type and an explicit string `key` (TS2589; ESLint enforces). §4.
+- The signed-in user is `useApiFetch<SessionResponse>('/api/auth/session', { key: SESSION_KEY, server: false })`
+  (`utils/session-user.ts`). One shared key means one request per page.
+- After a mutation: `clearNuxtData('key')` before `navigateTo`; on the same page, `await refreshNuxtData('key')` or
+  `refresh()` (assigning into `data.value` doesn't re-run dependants).
+- `useHead(() => …)` goes after every ref/computed it reads. Route params: `route.params.id as string`.
+- Never pair `pages/x.vue` with `pages/x/`; use `pages/x/index.vue` (`tests/unit/config-guards.test.ts`). §4.
+- runtimeConfig flags read from env are real booleans with a `false` default. Test truthiness, never `=== 'true'`.
+- Client code imports nothing from `server/` except types. Values shared with the client live in `utils/` (for example
+  `utils/user-roles.ts`).
+
+## 5. Server, auth and email
+- Every API route starts with `await requireSession(event)` or `await requireAdmin(event)` unless it is deliberately
+  public. The session is memoized per request; call it freely.
+- Sessions are revocable: anything that changes who a person is or may be (disable, delete, role change, password
+  change) bumps `users.session_version` in the same `UPDATE`. §5.
+- Admin sessions must come from Google (`signInMethodAllowed`). Don't add a bypass. §5.
+- JWTs: `jwtVerify` always pins `algorithms: ['HS256']`. Cookies are set with `secure: secureCookie(event)`
+  (`config-guards.test.ts`).
+- **Mail goes only through `sendEmail()`** (`server/utils/email.ts`, ESLint enforces), with HTML from
+  `renderTransactionalEmail()`. Escape user text with `escapeHtml`. §6.
+- Dev-only behaviour (`devCode`, test-login, email mock) is gated on `isLocalEnv(config.appEnv)`, never on a mock flag
+  alone. `NUXT_APP_ENV` defaults to `'unset'`, which is neither production nor local. §5.
+- Redirect targets from input go through `internalPathOr()`. New write routes outside `/api/webhooks/` get same-origin
+  protection automatically; webhooks verify their own signature. Bodies over 64 KB are refused; upload routes need
+  their own cap in `server/utils/body-limits.ts`. §5.
+- Unhandled 5xx are logged automatically (`server/plugins/error-logger.ts`). Failures outside a request use
+  `logError(event, { source, message, error })`, and a new `source` gets a tab in `pages/admin/errors.vue`. §8.
+
+## 6. Database (D1)
+- Schema change → load the `db-migration` skill. `mode: 'timestamp'` columns are Unix **seconds**. Migrations are
+  hand-written SQL with the tracker insert; never edit an applied one.
+- Runtime access only through `useDb(event)`, never the raw binding. Reads retry transient errors; writes and `batch()`
+  never do.
+- **Query plans (MANDATORY):** a new or changed query on a growing table gets a scenario in
+  `tests/unit/query-plans.test.ts`, and a new growing table gets seeded in `tests/unit/support/query-plan.ts`. Fix scans
+  with an index. `ACCEPTED_FULL_READS` only with a reason the user has seen. State the plan in the hand-off
+  (`QUERY_PLAN_PRINT=1`). §2.
+- **D1 limits local doesn't enforce:** 100 bound parameters (id lists via `inIdList()`), 50-byte LIKE patterns (search
+  via `likeContains()`), 100 KB per statement (chunk bulk inserts). §2.
+- **Paging:** every list of a growing table is paged (`parsePaging` + `TablePager`). `count(*)` shares the WHERE; ORDER BY
+  ends with an `id` tie-breaker. §2.
+- Concurrent writes: use compare-and-set (`UPDATE … WHERE <expected state> RETURNING`) and treat zero rows as "someone
+  else won"; catch UNIQUE races with `isUniqueViolation` and re-select. Never read-then-write. §2.
+- Isolate-level memos (module-scope caches) store **values**, never promises: a rejected promise would be served to every
+  later caller. Prefer no cache (`server/utils/settings.ts`). §2.
+- Correlated subqueries: write literal identifier text, never interpolated Column objects (Drizzle strips the qualifiers).
+
+## 7. Build quirks (harmless)
+- "Duplicated imports useAppConfig", `module-preload-polyfill` and chunk-size warnings under 800 kB are filtered or
+  expected.
+- `wrangler dev` and `test:serve` serve the built `.output`. Rebuild or restart after code or `wrangler.toml` changes.
+- `package.json` pins `vite` (override) and top-level `h3` v1 to keep Nuxt's server build and types working. Re-test
+  `npm run build` and `npm run typecheck` before lifting either. §7.
