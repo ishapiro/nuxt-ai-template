@@ -1,7 +1,9 @@
 name: CI
 
-# Lint, typecheck and unit tests on every push and pull request. No secrets and no Cloudflare
-# access: the API and browser suites need a running Worker (npm run test:serve) and run locally.
+# Lint, typecheck and unit tests on every push and pull request, once the repository variable
+# CI_ENABLED is set to "true" (README → Testing → CI). Until then every run is skipped, so the
+# template itself, and a new app that hasn't been deployed yet, never run or fail a check.
+# No secrets and no Cloudflare access: the API and browser suites need a running Worker (npm run test:serve) and run locally.
 # Actions are pinned to a commit (tests/unit/config-guards.test.ts enforces it); update a pin by
 # replacing the SHA and the version comment together.
 on:
@@ -18,6 +20,7 @@ concurrency:
 
 jobs:
   check:
+    if: vars.CI_ENABLED == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:

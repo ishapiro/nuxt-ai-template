@@ -7,6 +7,10 @@ and nothing app-specific, so you start on your own features on day one.
 It is written to be handed to an **AI coding assistant**: the rules, the reasons behind them and the setup steps are
 all in the repo, and a fresh clone runs locally with three commands and no accounts.
 
+> **This repository is a template, not an app.** Don't work in it or deploy it. Make your own copy, rename it, and
+> build there: [Quick start](#quick-start-run-it-locally-no-accounts) shows how. The template itself is never
+> deployed, and its GitHub Actions checks stay off until you turn them on in your copy.
+
 The only third-party services it depends on are **Cloudflare** (hosting, database, email) and **Google**
 (sign-in). Both are needed only when you deploy.
 
@@ -107,7 +111,7 @@ npm run dev       # http://localhost:8787
   - **end-to-end tests** (Playwright, desktop and mobile)
   - a **query-plan guard** that EXPLAINs the real queries against production-shaped data and fails on table scans
 - **Test server** with its own database, a fresh test-login secret per session, mock email and a run lock.
-- **CI** (GitHub Actions, pinned to commit SHAs): lockfile check, lint, typecheck and unit tests.
+- **CI** (GitHub Actions, pinned to commit SHAs): lockfile check, lint, typecheck and unit tests. Off until you set `CI_ENABLED` in your own repository.
 - **ESLint** with project rules. Client code calls the API only through `apiFetch`/`useApiFetch`, which avoids TypeScript's
   TS2589 blow-up as routes multiply.
 - **AI-ready:** a brief for AI assistants in this README, `CLAUDE.md` (mirrored as `AGENTS.md`) with the project
@@ -234,14 +238,20 @@ feature from table to test.
 
 ## Quick start: run it locally (no accounts)
 
+Start by making **your own copy under your app's name**. Replace `my-app` below with that name.
+
 ```bash
 git clone https://github.com/ishapiro/nuxt-ai-template.git my-app
 cd my-app
-git remote remove origin      # so you can't push to the template by accident
+git remote remove origin      # cut the link to the template, so you can't push to it by accident
 npm install
 npm run setup
 npm run dev
 ```
+
+On GitHub you can instead press **Use this template → Create a new repository**, then clone your new repository and
+start at `npm install`. Either way, do the [rename](#make-it-yours-rename) before you build anything, and create your
+own GitHub repository for the copy when you're ready to push (`git remote add origin <your repo URL>`).
 
 **What `npm run setup` does.** It copies `wrangler.toml.example` to `wrangler.toml` and `.dev.vars.example` to
 `.dev.vars`, and writes a random `NUXT_SESSION_SECRET` into `.dev.vars`. It never overwrites a file or a value that
@@ -670,7 +680,9 @@ A person runs these; an AI assistant should never deploy. Finish
    ```
    `npm run deploy` does **not** migrate. Code that expects a column the database doesn't have yet breaks production.
 4. **Deploy:** `npm run deploy`
-5. **Verify:**
+5. **Turn on CI** for your repository, if you haven't: `gh variable set CI_ENABLED --body true`
+   ([Testing](#testing)).
+6. **Verify:**
    - `https://YOUR_APP/api/health` returns `{"ok":true}`
    - sign in with Google, then make yourself the first admin ([step 3 above](#3-make-the-first-admin))
    - request a code for a non-Google address and check it arrives
@@ -926,7 +938,18 @@ the statement. D1 bills by rows read, and Miniflare's tiny local tables hide sca
 First run of Playwright: `npx playwright install chromium`. Details for writing tests: `.claude/skills/testing/SKILL.md`.
 
 **CI** (`.github/workflows/ci.yml`) runs the lockfile check, lint, typecheck and unit tests on pull requests and on
-pushes to `main`. It needs no secrets.
+pushes to `main`. It needs no secrets and no Cloudflare access.
+
+CI is **off until you turn it on**. Every run is skipped unless the repository variable `CI_ENABLED` is `true`, so the
+template, and a copy you haven't deployed yet, never show a failed or pending check. Turn it on in your own repository
+when you start your first deploy:
+
+```bash
+gh variable set CI_ENABLED --body true
+```
+
+or on GitHub: **Settings → Secrets and variables → Actions → Variables → New repository variable**. Delete the variable
+to turn CI off again.
 
 ---
 
