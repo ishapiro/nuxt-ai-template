@@ -1,0 +1,9 @@
+{
+  "port": 8788,
+  "serveInfo": "tests/.serve/serve-info.json",
+  "testState": ".wrangler/test-state",
+  "seedUsers": {
+    "admin": { "email": "admin@example.test", "name": "Test Admin", "role": "admin" },
+    "user": { "email": "user@example.test", "name": "Test User", "role": "user" }
+  }
+}

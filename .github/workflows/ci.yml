@@ -1,0 +1,37 @@
+name: CI
+
+# Lint, typecheck and unit tests on every push and pull request. No secrets and no Cloudflare
+# access: the API and browser suites need a running Worker (npm run test:serve) and run locally.
+# Actions are pinned to a commit (tests/unit/config-guards.test.ts enforces it); update a pin by
+# replacing the SHA and the version comment together.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+      - run: npm run lockfile:check
+      # Generates .nuxt/, which the ESLint config extends.
+      - run: npx nuxt prepare
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run test:unit

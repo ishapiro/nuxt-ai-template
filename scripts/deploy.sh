@@ -11,5 +11,12 @@ exit_on_help "$0" "$@"
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+# A stray argument means the caller expected something this script doesn't do — refuse rather
+# than deploy anyway.
+if [ "$#" -gt 0 ]; then
+  echo "Unknown argument: $1 — deploy takes no arguments. See npm run deploy -- --help." >&2
+  exit 2
+fi
+
 npx nuxt build
 npx wrangler deploy
