@@ -1,6 +1,6 @@
 <template>
-  <!-- REPLACE: Replace this entire page with your app's About content -->
   <div class="mx-auto max-w-reading py-12 px-4">
+    <!-- REPLACE: Replace this entire page with your app's About content -->
     <h1 class="text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
       <!-- REPLACE: Update the page title -->
       About App Name

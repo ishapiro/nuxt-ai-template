@@ -30,13 +30,17 @@ export default defineEventHandler(async (event) => {
 
   const db = useDb(event)
   const [user] = await db
-    .select({ id: users.id, email: users.email, name: users.name, role: users.role, sessionVersion: users.sessionVersion })
+    .select({ id: users.id, email: users.email, name: users.name, role: users.role, sessionVersion: users.sessionVersion, disabledAt: users.disabledAt, deletedAt: users.deletedAt })
     .from(users)
     .where(where)
     .limit(1)
 
   if (!user) {
     throw createError({ statusCode: 404, message: 'Test user not found' })
+  }
+  // Same refusal as the real sign-in routes, so a test of a disabled account sees what a person would.
+  if (user.deletedAt || user.disabledAt) {
+    throw createError({ statusCode: 403, message: 'This account is disabled' })
   }
 
   const token = await createSession(

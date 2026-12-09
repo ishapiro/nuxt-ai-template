@@ -10,40 +10,40 @@
         <nav class="flex flex-wrap justify-center gap-0.5 sm:justify-end" aria-label="Footer">
           <NuxtLink
             to="/"
-            class="rounded-lg px-2 py-1.5 min-h-[36px] inline-flex items-center justify-center text-xs text-slate-600 hover:text-slate-900 hover:bg-slate-100 touch-manipulation"
+            class="rounded-lg px-2 py-1.5 min-h-[44px] inline-flex items-center justify-center text-xs text-slate-600 hover:text-slate-900 hover:bg-slate-100 touch-manipulation"
           >
             Home
           </NuxtLink>
           <NuxtLink
             to="/about"
-            class="rounded-lg px-2 py-1.5 min-h-[36px] inline-flex items-center justify-center text-xs text-slate-600 hover:text-slate-900 hover:bg-slate-100 touch-manipulation"
+            class="rounded-lg px-2 py-1.5 min-h-[44px] inline-flex items-center justify-center text-xs text-slate-600 hover:text-slate-900 hover:bg-slate-100 touch-manipulation"
           >
             About
           </NuxtLink>
           <NuxtLink
             v-if="user"
             to="/account"
-            class="rounded-lg px-2 py-1.5 min-h-[36px] inline-flex items-center justify-center text-xs text-slate-600 hover:text-slate-900 hover:bg-slate-100 touch-manipulation"
+            class="rounded-lg px-2 py-1.5 min-h-[44px] inline-flex items-center justify-center text-xs text-slate-600 hover:text-slate-900 hover:bg-slate-100 touch-manipulation"
           >
             Account
           </NuxtLink>
           <NuxtLink
             v-else
             to="/login"
-            class="rounded-lg px-2 py-1.5 min-h-[36px] inline-flex items-center justify-center text-xs text-slate-600 hover:text-slate-900 hover:bg-slate-100 touch-manipulation"
+            class="rounded-lg px-2 py-1.5 min-h-[44px] inline-flex items-center justify-center text-xs text-slate-600 hover:text-slate-900 hover:bg-slate-100 touch-manipulation"
           >
             Sign in
           </NuxtLink>
           <!-- REPLACE: Add your actual privacy policy and terms pages, or remove these links -->
           <NuxtLink
             to="/privacy"
-            class="rounded-lg px-2 py-1.5 min-h-[36px] inline-flex items-center justify-center text-xs text-slate-600 hover:text-slate-900 hover:bg-slate-100 touch-manipulation"
+            class="rounded-lg px-2 py-1.5 min-h-[44px] inline-flex items-center justify-center text-xs text-slate-600 hover:text-slate-900 hover:bg-slate-100 touch-manipulation"
           >
             Privacy
           </NuxtLink>
           <NuxtLink
             to="/terms"
-            class="rounded-lg px-2 py-1.5 min-h-[36px] inline-flex items-center justify-center text-xs text-slate-600 hover:text-slate-900 hover:bg-slate-100 touch-manipulation"
+            class="rounded-lg px-2 py-1.5 min-h-[44px] inline-flex items-center justify-center text-xs text-slate-600 hover:text-slate-900 hover:bg-slate-100 touch-manipulation"
           >
             Terms
           </NuxtLink>
@@ -68,17 +68,13 @@
 </template>
 
 <script setup lang="ts">
+import { SESSION_KEY, type SessionResponse } from '~/utils/session-user'
+
 const year = new Date().getFullYear()
 
-const { data } = await useFetch<{
-  user: { id: number; name: string | null; email: string; role: string } | null
-}>('/api/auth/session', { key: 'app-footer-session' })
-
+// Same key as AppNav, so the page makes one session request, not two.
+const { data } = useApiFetch<SessionResponse>('/api/auth/session', { key: SESSION_KEY, server: false })
 const user = computed(() => data.value?.user ?? null)
 
-const roleBadgeClass = computed(() => {
-  return user.value?.role === 'admin'
-    ? 'bg-red-100 text-red-700'
-    : 'bg-slate-100 text-slate-600'
-})
+const roleBadgeClass = computed(() => (user.value?.role === 'admin' ? 'bg-red-100 text-red-700' : 'bg-slate-100 text-slate-600'))
 </script>

@@ -1,5 +1,6 @@
 import type { H3Event } from 'h3'
 import { isLocalEnv } from '~/utils/app-env'
+import { logError } from '~/server/utils/error-log'
 
 // The ONLY place that sends mail (ESLint enforces it). Mail leaves through Cloudflare Email
 // Sending's `send_email` binding (wrangler.toml [[send_email]] name = "EMAIL"), so there is no
@@ -78,6 +79,14 @@ export async function sendEmail(event: H3Event, message: OutgoingEmail): Promise
     // The person waiting for a code gets a plain message; the code goes to the logs.
     const code = (err as { code?: unknown } | null)?.code
     console.error('[email] send failed', code ?? '', err instanceof Error ? err.message : err)
+    // Its own source so the admin Error log's Email tab shows it, with the binding's code. The
+    // recipient's domain only: the full address doesn't belong in a table admins browse.
+    await logError(event, {
+      source: 'email',
+      message: `Send failed${typeof code === 'string' ? ` (${code})` : ''}`,
+      detail: { toDomain: message.to.split('@')[1] ?? null, subject: message.subject },
+      error: err,
+    })
     const status = code === 'E_RATE_LIMIT_EXCEEDED' || code === 'E_DAILY_LIMIT_EXCEEDED' ? 429 : 502
     throw createError({ statusCode: status, message: 'We could not send the email just now. Please try again in a few minutes.', cause: err })
   }

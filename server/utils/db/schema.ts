@@ -4,8 +4,9 @@ import { index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core'
 // drizzle/migrations/ — load the db-migration skill (.claude/skills/db-migration) first.
 // mode:'timestamp' columns store Unix SECONDS.
 
-export const USER_ROLES = ['admin', 'user'] as const
-export type UserRole = (typeof USER_ROLES)[number]
+import { USER_ROLES } from '../../../utils/user-roles'
+
+export { USER_ROLES, type UserRole } from '../../../utils/user-roles'
 
 export const users = sqliteTable('users', {
   id: integer('id').primaryKey({ autoIncrement: true }),
@@ -88,3 +89,34 @@ export const passwordEvents = sqliteTable('password_events', {
   index('password_events_user_idx').on(table.userId),
   index('password_events_created_idx').on(table.createdAt),
 ])
+
+// Unhandled 5xx errors (server/plugins/error-logger.ts) and failures code chose to record
+// (logError in server/utils/error-log.ts). userId has no FK — an error may have no user, or the
+// user may be deleted, and logging must never fail on a missing reference.
+export const errorLogs = sqliteTable('error_logs', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  source: text('source').notNull(),            // e.g. 'api', 'email'
+  method: text('method'),                      // HTTP method, when known
+  path: text('path'),                          // request path without the query string
+  statusCode: integer('status_code'),
+  message: text('message').notNull(),
+  detail: text('detail'),                      // JSON: cause chain, stack, context
+  userId: integer('user_id'),
+  createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
+}, (table) => [
+  // The admin list orders by created_at alone or filters by source first; the user page filters
+  // by user_id. Without these every read scans the table.
+  index('error_logs_created_idx').on(table.createdAt),
+  index('error_logs_source_created_idx').on(table.source, table.createdAt),
+  index('error_logs_user_created_idx').on(table.userId, table.createdAt),
+])
+
+export type ErrorLog = typeof errorLogs.$inferSelect
+
+// Small key/value store for app state that is not worth a table (server/utils/settings.ts).
+// Values are JSON text.
+export const appSettings = sqliteTable('app_settings', {
+  key: text('key').primaryKey(),
+  value: text('value'),
+  updatedAt: integer('updated_at', { mode: 'timestamp' }).notNull(),
+})

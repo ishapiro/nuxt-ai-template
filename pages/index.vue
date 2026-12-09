@@ -1,6 +1,6 @@
 <template>
-  <!-- REPLACE: Replace this entire page with your app's home/landing page content -->
   <div class="mx-auto max-w-wide py-16 px-4">
+    <!-- REPLACE: Replace this entire page with your app's home/landing page content -->
     <div class="text-center">
       <p class="text-xs font-semibold uppercase tracking-widest text-blue-600">
         <!-- REPLACE: Your tagline or category -->
@@ -17,17 +17,17 @@
       </p>
       <div class="mt-10 flex flex-col items-center gap-4 sm:flex-row sm:justify-center">
         <NuxtLink
-          to="/about"
-          class="inline-flex items-center justify-center rounded-xl bg-blue-600 px-8 py-3 text-base font-medium text-white hover:bg-blue-700 active:bg-blue-800 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
+          :to="user ? '/account' : '/login'"
+          data-test="home-cta"
+          class="inline-flex min-h-[44px] touch-manipulation items-center justify-center rounded-xl bg-blue-600 px-8 py-3 text-base font-medium text-white hover:bg-blue-700 active:bg-blue-800 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
         >
-          Learn More
+          {{ user ? 'Go to my account' : 'Sign in' }}
         </NuxtLink>
         <NuxtLink
-          v-if="!user"
-          to="/login"
-          class="inline-flex items-center justify-center rounded-xl border border-slate-300 bg-white px-8 py-3 text-base font-medium text-slate-700 hover:bg-slate-50 active:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-slate-500 focus:ring-offset-2"
+          to="/about"
+          class="inline-flex min-h-[44px] touch-manipulation items-center justify-center rounded-xl border border-slate-300 bg-white px-8 py-3 text-base font-medium text-slate-700 hover:bg-slate-50 active:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-slate-500 focus:ring-offset-2"
         >
-          Sign in
+          Learn more
         </NuxtLink>
       </div>
     </div>
@@ -66,9 +66,8 @@
 </template>
 
 <script setup lang="ts">
-const { data } = useFetch<{
-  user: { id: number; name: string | null; email: string } | null
-}>('/api/auth/session', { key: 'app-nav-session', server: false })
+import { SESSION_KEY, type SessionResponse } from '~/utils/session-user'
 
+const { data } = useApiFetch<SessionResponse>('/api/auth/session', { key: SESSION_KEY, server: false })
 const user = computed(() => data.value?.user ?? null)
 </script>
