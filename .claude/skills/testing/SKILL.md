@@ -22,7 +22,7 @@ One Playwright spec: `npm run test:e2e -- tests/e2e/x.spec.ts`.
 database `npm run dev` uses (:8787). Leave it running in its own terminal; rebuild (restart it) after changing app code.
 
 It pins, over your `.dev.vars`: `NUXT_APP_ENV=test` (enables test-login and `devCode`), `NUXT_EMAIL_MOCK=true` (no real
-mail), the OAuth origin, and a **fresh test-login secret per session** written to `tests/.serve/serve-info.json`. There is
+mail), the OAuth origin, a fresh session secret, and a **fresh test-login secret per session** written to `tests/.serve/serve-info.json`. There is
 no committed secret; never add one.
 
 ## Run lock

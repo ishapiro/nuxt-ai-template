@@ -4,12 +4,21 @@ A production-ready starter for web apps on **Nuxt 4 + Cloudflare Workers + D1**.
 infrastructure every app needs (sign-in, user management, error logging, database tooling, tests, CI)
 and nothing app-specific, so you start on your own features on day one.
 
+It is written to be handed to an **AI coding assistant**: the rules, the reasons behind them and the setup steps are
+all in the repo, and a fresh clone runs locally with three commands and no accounts.
+
 The only third-party services it depends on are **Cloudflare** (hosting, database, email) and **Google**
-(sign-in).
+(sign-in). Both are needed only when you deploy.
 
 > **Free and open source.** This template is provided free of charge, without warranty of any kind,
 > by [Cogitations, LLC](https://cogitations.com) as a service to the developer community.
 > Licensed under the [MIT License](LICENSE). Use it, fork it, build something great.
+
+```bash
+npm install
+npm run setup     # creates wrangler.toml and .dev.vars, generates a session secret
+npm run dev       # http://localhost:8787
+```
 
 ---
 
@@ -27,8 +36,10 @@ The only third-party services it depends on are **Cloudflare** (hosting, databas
 - **Revocable sessions.** Signed JWT cookies (HS256, audience pinned, `Secure` outside localhost) with rolling renewal.
   Every request re-checks the user row, so disabling, deleting, demoting or changing a password signs the person out
   everywhere, immediately.
-- **Admins must use Google**, which keeps the most powerful accounts behind Google's own security.
+- **Admins must use Google** in production, which keeps the most powerful accounts behind Google's own security.
+- **Forgotten password:** sign in with an emailed code, then choose a new password without the old one.
 - **My account page:** edit your name, and set or change your password.
+- **Works before Google is set up:** with no OAuth client, everyone signs in by emailed code.
 
 ### User management (admin)
 - Searchable, filterable, paged user list (role and status, newest or last sign-in), with cards on mobile and a table on desktop.
@@ -59,7 +70,7 @@ The only third-party services it depends on are **Cloudflare** (hosting, databas
 - **Read retry** on D1's transient "Network connection lost", for reads only: a retried write could run twice.
 - Helpers for the D1 limits Miniflare doesn't enforce: 100 bound parameters (`inIdList`), 50-byte LIKE patterns
   (`likeContains`) and paging (`parsePaging`).
-- Backup and restore scripts, a set-admin script, Drizzle Studio.
+- Whole-database backup and restore scripts, a set-admin script, Drizzle Studio.
 
 ### Email
 - **Cloudflare Email Sending** through a Worker binding: no third-party provider and no API key.
@@ -75,8 +86,8 @@ The only third-party services it depends on are **Cloudflare** (hosting, databas
   and Terms placeholder pages; admin dashboard.
 - Tailwind only, 44 px touch targets, mobile-first.
 
-### Security defaults
-- Cross-site writes refused (same-origin middleware), a 64 KB request-body cap on `/api`, open-redirect-safe return paths,
+### Secure by default
+- Cross-site writes refused (same-origin middleware), a 64 KB request-body cap on `/api` routes, open-redirect-safe return paths,
   and OAuth state bound to the browser by a cookie.
 - Security headers on every response: `X-Frame-Options`, `nosniff`, `Referrer-Policy`, HSTS and `Permissions-Policy`.
   `noindex` on the API.
@@ -84,6 +95,10 @@ The only third-party services it depends on are **Cloudflare** (hosting, databas
   developer machine's.
 
 ### Developer experience and quality
+- **`npm run setup`** makes a fresh clone runnable: it creates the two config files and a session secret. No
+  accounts are needed to run locally.
+- **One place for each name:** the app name is two constants in `nuxt.config.ts`, and the database name is read
+  from `wrangler.toml`.
 - **`npm run help`** lists every script, grouped and badged: which ones touch Cloudflare, which are for you to run, and which are destructive.
   Every script answers `-- --help` without doing anything, and none are `&&` chains.
 - **Tests:**
@@ -95,218 +110,231 @@ The only third-party services it depends on are **Cloudflare** (hosting, databas
 - **CI** (GitHub Actions, pinned to commit SHAs): lockfile check, lint, typecheck and unit tests.
 - **ESLint** with project rules. Client code calls the API only through `apiFetch`/`useApiFetch`, which avoids TypeScript's
   TS2589 blow-up as routes multiply.
-- **AI-ready:** `CLAUDE.md` (mirrored as `AGENTS.md`) with the project rules, `doc/architecture.md` with the reasons
-  behind them, and Claude Code skills for migrations and testing.
+- **AI-ready:** a brief for AI assistants in this README, `CLAUDE.md` (mirrored as `AGENTS.md`) with the project
+  rules, `doc/architecture.md` with the reasons behind them, and skills for migrations and testing.
+
+---
+
+---
+
+## Using this template with an AI coding assistant
+
+### What to tell your assistant
+
+Clone the repo (see [Quick start](#quick-start-run-it-locally-no-accounts)), open it in your AI tool, and paste this
+with your values filled in:
+
+```
+Use this repository as the template for my new app.
+
+First read README.md (the section "Instructions for AI assistants") and CLAUDE.md, and follow them.
+
+App display name:      My App
+One-line description:  A short description of what this app does.
+Worker name (slug):    my-app
+D1 database name:      my-app-db
+Production domain:     myapp.example.com   (or "none yet")
+
+1. Get it running locally and show me it works.
+2. Rename it using the values above.
+3. Give me the list of steps only I can do, in order, with the exact commands.
+Do not deploy and do not run anything against Cloudflare without asking me first.
+```
+
+### Instructions for AI assistants
+
+If you are an AI assistant setting up or extending this repository, this section is your brief.
+
+**Read, in this order:**
+1. This section.
+2. `CLAUDE.md` (also served as `AGENTS.md`): the rules, one line each. They are enforced by ESLint and unit tests.
+3. `doc/architecture.md`: why each rule exists. Read the relevant section before changing that area.
+4. `.claude/skills/db-migration/SKILL.md` before any schema change, and `.claude/skills/testing/SKILL.md` before
+   running or writing tests.
+
+**Phase 1 — run it locally. You can do all of this yourself; no accounts are involved.**
+1. `npm install`
+2. `npm run setup`
+3. `npm run dev`, then check `http://localhost:8787/api/health` returns `{"ok":true}`.
+4. Follow [Make it yours](#make-it-yours-rename), then its verification checklist.
+
+**Phase 2 — connect Cloudflare and Google. The person does these; you prepare and explain.**
+
+| Step | Who | Why |
+|---|---|---|
+| `npm install`, `npm run setup`, `npm run dev`, every local `db:*` script, every `test:*` script | AI | local only |
+| Editing `nuxt.config.ts`, `package.json`, `wrangler.toml` and `.dev.vars` with values the person supplies | AI | local files |
+| `npx wrangler login` | person | opens a browser for their Cloudflare account |
+| `npx wrangler d1 create <name>` | person (or AI, after asking) | creates a billable cloud resource |
+| Google Cloud Console: consent screen and OAuth client | person | their Google account, in a browser |
+| Cloudflare dashboard: Email Sending onboarding, API token | person | their Cloudflare account, in a browser |
+| `npx wrangler secret put …` | person | secrets should never pass through an assistant |
+| `npm run db:migrate:remote`, `npm run deploy` | person | changes production |
+| Making the first production admin | person | writes to the production database |
+
+Hand the person the Phase 2 steps as a numbered list with the exact commands from
+[Connect Cloudflare and Google](#connect-cloudflare-and-google), filled in with their names.
+
+**Rules that matter most** (the full set is in `CLAUDE.md`):
+- Never run `npm run deploy`. Ask before any command that reaches Cloudflare (`--remote`, `wrangler secret`, `d1 create`).
+- Never commit `wrangler.toml`, `.dev.vars` or anything in `db-backups/`. Never print or paste a secret.
+- Use `npm run <script>` for everything that has one (`npm run help` lists them). The one-time `npx wrangler` setup
+  commands in this README are the exception, and the person runs them.
+- Client code calls the API through `apiFetch`/`useApiFetch` only. Server routes start with `requireSession` or
+  `requireAdmin`. Mail goes through `sendEmail`. Tailwind classes only.
+- A schema change needs a hand-written migration, and a new query on a growing table needs a query-plan scenario.
+- Build what was asked. Do not remove the infrastructure in this template (auth, error log, admin pages, tests)
+  unless the person asks.
+
+**Before you say you are done:** `npm run lint`, `npm run typecheck` and `npm run test:unit` pass. For changes to
+routes or pages, also run `npm run test:api` and `npm run test:e2e` (they need `npm run test:serve` running).
+Report what you ran and what you could not check.
+
+**To add the app's first real feature**, follow [Build your first feature](#build-your-first-feature): it walks one
+feature from table to test.
 
 ---
 
 ## Contents
 
-- [Why Nuxt + Cloudflare?](#why-nuxt--cloudflare)
+- [Using this template with an AI coding assistant](#using-this-template-with-an-ai-coding-assistant)
 - [Prerequisites](#prerequisites)
-- [Quick start](#quick-start)
+- [Quick start: run it locally (no accounts)](#quick-start-run-it-locally-no-accounts)
+- [Make it yours (rename)](#make-it-yours-rename)
+- [Connect Cloudflare and Google](#connect-cloudflare-and-google)
 - [Authentication setup](#authentication-setup)
 - [Email backend (Cloudflare Email Sending)](#email-backend-cloudflare-email-sending)
 - [Database Performance page](#database-performance-page)
 - [Configuration reference](#configuration-reference)
 - [Deploying to production](#deploying-to-production)
+- [Build your first feature](#build-your-first-feature)
 - [Customizing](#customizing)
 - [Scripts](#scripts)
 - [Testing](#testing)
 - [Error log](#error-log)
-- [Security defaults](#security-defaults)
+- [Security in detail](#security-in-detail)
 - [Project structure](#project-structure)
 - [Troubleshooting](#troubleshooting)
-
----
-
-## Why Nuxt + Cloudflare?
-
-**Cloudflare Workers** run your server code in data centers close to each user, with no servers to manage, no cold
-starts and per-request pricing. **D1** (SQLite), **R2** (object storage), **KV** and **Queues** are first-party services
-that plug straight into a Worker. Local development runs the real Workers runtime (Miniflare), so what works locally
-works in production.
-
-**Nuxt 4** is a full-stack Vue 3 framework: file-based routing, API routes beside your pages, SSR with hydration,
-auto-imports, Tailwind integration and end-to-end TypeScript. It builds a Workers bundle with one config flag.
-
-Together they give an early-stage product a production-grade deployment, with authentication, a relational database,
-email and a CDN, for the price of the Workers Paid plan ($5/month), and they scale without re-architecting.
+- [Why Nuxt + Cloudflare?](#why-nuxt--cloudflare)
 
 ---
 
 ## Prerequisites
 
-- **Node.js 22.18+**: `node --version` (the exact version is in `.nvmrc`)
-- **Cloudflare account**: `npx wrangler login` (Wrangler is a project devDependency; no global install)
-  - The **Workers Paid plan** is required for Email Sending, which mails sign-in codes to any address. On the free plan,
-    Google sign-in works, and codes can be mailed only to [verified destination addresses](https://developers.cloudflare.com/email-service/configuration/email-routing-addresses/#destination-addresses).
-- **A domain on Cloudflare**, to send email from (and, optionally, to serve the app on)
-- **Google Cloud account**, for the OAuth client
+**To run locally:** Node.js 22.18 or newer (`node --version`; the exact version is in `.nvmrc`). Nothing else.
+
+**To deploy:**
+- A **Cloudflare account**. The **Workers Paid plan** ($5/month) is needed for Email Sending to mail sign-in codes to
+  any address. On the free plan Google sign-in works, and codes can be mailed only to
+  [verified destination addresses](https://developers.cloudflare.com/email-service/configuration/email-routing-addresses/#destination-addresses).
+- A **domain on Cloudflare**, to send email from (and, optionally, to serve the app on).
+- A **Google Cloud account**, for the OAuth client. Production admins must sign in with Google.
 
 ---
 
-## Quick start
-
-### 1. Clone and install
+## Quick start: run it locally (no accounts)
 
 ```bash
 git clone https://github.com/ishapiro/nuxt-ai-template.git my-app
 cd my-app
-git remote remove origin
+git remote remove origin      # so you can't push to the template by accident
 npm install
+npm run setup
+npm run dev
 ```
 
-> `git remote remove origin` detaches your copy from the template so you can't push to it by accident. Add your own
-> remote when you have one: `git remote add origin https://github.com/YOUR_USERNAME/YOUR_REPO.git`
+**What `npm run setup` does.** It copies `wrangler.toml.example` to `wrangler.toml` and `.dev.vars.example` to
+`.dev.vars`, and writes a random `NUXT_SESSION_SECRET` into `.dev.vars`. It never overwrites a file or a value that
+already exists, and it touches nothing outside the folder. Both files are gitignored.
 
-### 2. Rename the app
+**What `npm run dev` does.** It checks port 8787 is free, creates the local database tables, builds the app and starts
+it at `http://localhost:8787`. Wrangler serves the *build*, so after editing code or `.dev.vars`, stop it (Ctrl-C) and
+run it again.
 
-**Option A: AI prompt (fastest).** Paste this into Claude Code (or any AI coding assistant) with your values filled in:
+**Sign in.** Open `http://localhost:8787/login`, type any email address, and press Continue. No mail is sent locally:
+the 6-character code appears in a yellow "Development only" box on the page (and in the terminal). Enter it, choose a
+password, and you are in.
 
-```
-Rename this app using these values:
-- App slug (used in wrangler.toml name, db name, npm scripts): MY_APP_SLUG
-- Display name (shown in nav, footer and emails): My App Display Name
-- One-sentence description (for meta tags): A short description of what this app does.
-- D1 database name (used in wrangler.toml and scripts): my-app-db
-- Production domain (used in wrangler.toml routes and the email From address): myapp.example.com
-
-Do a precise find-and-replace across all project files:
-- Replace `REPLACE_APP_NAME` with the app slug
-- Replace `REPLACE_APP_DESCRIPTION` with the description
-- Replace `App Name` with the display name (in .vue files and README only — not in identifiers)
-- Set runtimeConfig appName in nuxt.config.ts to the display name (it signs every email)
-- Replace `app-db` with the D1 database name (in scripts and package.json)
-- Replace `app_db` with the D1 binding name derived from the database name (replace hyphens with underscores)
-- Replace `app_session` with a session cookie name derived from the app slug (e.g. myapp_session)
-- Replace `app_authed` with an auth indicator cookie name derived from the app slug (e.g. myapp_authed)
-- Replace `REPLACE_YOUR_DOMAIN` with the production domain
-
-Do not rename TypeScript identifiers, function names, or binding variables beyond the binding name substitution above.
-After making all changes, show me a summary of every file that was modified.
-```
-
-**Option B: manual find-and-replace.**
-
-| Placeholder | Replace with |
-|---|---|
-| `REPLACE_APP_NAME` | your app slug (e.g. `my-app`). Also set `appName` in `nuxt.config.ts` to your display name. |
-| `REPLACE_APP_DESCRIPTION` | one-sentence description |
-| `App Name` | your display name (e.g. `My App`) |
-| `app-db` | your D1 database name (e.g. `my-app-db`) |
-| `app_db` | D1 binding name: the database name with hyphens replaced by underscores |
-| `app_session` / `app_authed` | session and auth-indicator cookie names (e.g. `myapp_session`, `myapp_authed`) |
-| `REPLACE_YOUR_DOMAIN` | your production domain |
-| `REPLACE_DB_ID` | the UUID from `npx wrangler d1 create` |
-
-### 3. Configure `wrangler.toml`
-
-`wrangler.toml` is your Worker's configuration: its name, domain, database binding, email binding and **non-secret**
-production variables. It is gitignored, because it holds your account's IDs. The committed `wrangler.toml.example`
-is the template.
+**Make yourself an admin.**
 
 ```bash
-cp wrangler.toml.example wrangler.toml
+npm run db:set-admin -- you@example.com     # the address you just signed in with
 ```
 
-Wrangler reads this file on every command, including `d1 create`, so set the name first. Edit `wrangler.toml`:
+Reload the page and the nav shows **Admin**: users, the error log and the database page. On a developer machine an
+admin can sign in with a code or password. In production, admins must use Google.
 
-1. **`name`**: your Worker's name (lowercase letters, numbers and hyphens), e.g. `name = "my-app"`.
-2. **`[[routes]]`**: `pattern = "myapp.example.com"` if the app will live on your own domain (the domain must be on
-   Cloudflare). **No custom domain yet?** Delete the whole `[[routes]]` block *and* the `NUXT_OAUTH_REDIRECT_ORIGIN`
-   line in `[vars]`. The app is then served at `https://<name>.<your-subdomain>.workers.dev`.
-3. **`[vars]`**: production's non-secret settings:
-   - `NUXT_OAUTH_REDIRECT_ORIGIN = "https://myapp.example.com"`, the exact origin people use, with no trailing slash
-   - `NUXT_APP_ENV = "production"`, which you leave as is
-   - `NUXT_EMAIL_FROM = "no-reply@myapp.example.com"`, on the domain you onboard to Email Sending
-     ([Email backend](#email-backend-cloudflare-email-sending))
-4. **`database_id`** under `[[d1_databases]]`: filled in by the next step.
-5. Leave `[[send_email]]`, `[assets]` and `[observability]` as they are.
-
-### 4. Create the D1 database
-
-Sign in to Cloudflare once (`npx wrangler login` opens a browser), then:
+**Check everything works.**
 
 ```bash
-npx wrangler d1 create app-db
+npm run lint
+npm run typecheck
+npm run test:unit
 ```
 
-The output includes a block like this:
+When you have your own repository: `git remote add origin https://github.com/YOUR_USERNAME/YOUR_REPO.git`.
 
-```toml
-[[d1_databases]]
-binding = "DB"
-database_name = "app-db"
-database_id = "0f1e2d3c-…"
-```
+---
 
-Copy **only the `database_id` value** into `wrangler.toml`. Keep `binding = "app_db"` as the template has it, because
-`server/utils/db/index.ts` looks the database up by that name.
+## Make it yours (rename)
 
-### 5. Create `.dev.vars` (local settings and secrets)
+The names live in four places. Nothing else needs a find-and-replace.
 
-`.dev.vars` is to local development what `wrangler.toml` `[vars]` plus `wrangler secret put` are to production: Wrangler
-loads it into the Worker's environment under `npm run dev`. It is gitignored, and you never commit it.
-
-```bash
-cp .dev.vars.example .dev.vars
-```
-
-Open `.dev.vars` and set each line as follows. The file uses `KEY=value`, one per line, with no quotes and no spaces
-around `=`:
-
-| Variable | What to put | Required? |
+| What | Where | Example |
 |---|---|---|
-| `NUXT_GOOGLE_CLIENT_ID` | the Client ID from [Authentication setup → step 1](#1-create-the-google-oauth-client); it ends in `.apps.googleusercontent.com` | for Google sign-in (email code and password work without it) |
-| `NUXT_GOOGLE_CLIENT_SECRET` | the Client secret from the same screen | with the ID |
-| `NUXT_SESSION_SECRET` | the output of `openssl rand -hex 32` (64 hex characters) | **yes**: every sign-in fails without it |
-| `NUXT_OAUTH_REDIRECT_ORIGIN` | `http://localhost:8787`, already set | keep it |
-| `NUXT_APP_ENV` | `development`, already set. This is what makes sign-in codes appear on the page | keep it |
-| `NUXT_EMAIL_FROM` | any address; nothing is sent locally while mock mode is on | keep the default |
-| `NUXT_EMAIL_MOCK` | `true`, already set: mail is printed in the terminal | keep it |
-| `NUXT_TEST_LOGIN_SECRET` | leave empty (the test server mints its own), or `openssl rand -hex 16` to try test-login by hand | no |
-| `NUXT_CLOUDFLARE_API_TOKEN`, `NUXT_CLOUDFLARE_ACCOUNT_ID`, `NUXT_CLOUDFLARE_D1_DATABASE_ID` | leave empty, or see [Database Performance page](#database-performance-page) | no |
+| Display name and description | `APP_NAME` and `APP_DESCRIPTION`, the two constants at the top of `nuxt.config.ts` | `'My App'` |
+| Package name | `"name"` in `package.json` (then `npm install` to update the lockfile) | `"my-app"` |
+| Worker name | `name` in `wrangler.toml` | `"my-app"` |
+| Database name | `database_name` in `wrangler.toml` | `"my-app-db"` |
 
-A finished `.dev.vars` looks like this (your values will differ):
+`APP_NAME` feeds the nav, footer, page titles, meta tags and every email. The database scripts read `database_name`
+from `wrangler.toml`. Keep `binding = "app_db"`: it is an internal name the code uses, not something users see.
 
-```bash
-NUXT_GOOGLE_CLIENT_ID=123456789012-abc123def456.apps.googleusercontent.com
-NUXT_GOOGLE_CLIENT_SECRET=(your client secret)
-NUXT_SESSION_SECRET=3f9c…(64 hex characters)…a1
-NUXT_OAUTH_REDIRECT_ORIGIN=http://localhost:8787
-NUXT_APP_ENV=development
-NUXT_EMAIL_FROM=no-reply@example.com
-NUXT_EMAIL_MOCK=true
-NUXT_TEST_LOGIN_SECRET=
-NUXT_CLOUDFLARE_API_TOKEN=
-NUXT_CLOUDFLARE_ACCOUNT_ID=
-NUXT_CLOUDFLARE_D1_DATABASE_ID=
-```
+Then replace the placeholder content. Every spot is marked `REPLACE` in the source:
 
-**How it's loaded.** `npm run dev` builds the app into `.output/` and copies `.dev.vars` next to the build, because
-`wrangler dev` serves the build, not your source. After you change `.dev.vars`, stop the server (Ctrl-C) and run
-`npm run dev` again. Each `NUXT_*` variable fills the matching `runtimeConfig` key in `nuxt.config.ts`: for example,
-`NUXT_SESSION_SECRET` becomes `sessionSecret`.
+| File | What to change |
+|---|---|
+| `pages/index.vue` | tagline, headline, value proposition, feature cards |
+| `pages/about.vue` | About content |
+| `pages/privacy.vue`, `pages/terms.vue` | **your real policies, before launch** |
+| `components/AppNav.vue` | logo mark, `LINKS` |
+| `components/AppFooter.vue` | tagline, legal name |
+| `pages/login.vue` | heading and intro text |
+| `utils/password-policy.ts` | add your app's name to the blocked-password list |
+| `README.md`, `LICENSE` | replace with your own |
 
-**Never** put production values in `.dev.vars`, and never put `.dev.vars` values in `wrangler.toml`. The production
-session secret must be a different value (see [Deploying](#deploying-to-production)).
-
-### 6. Migrate, start, sign in
+**Verification checklist:**
 
 ```bash
-npm run db:migrate     # create the local tables
-npm run dev            # migrate + build + wrangler dev on http://localhost:8787
+git grep -n "App Name"            # no hits outside README.md
+git grep -n "REPLACE" -- . ':!README.md' ':!wrangler.toml.example'    # only spots you chose to leave
+git status --short                 # wrangler.toml and .dev.vars are NOT listed
+npm run lint
+npm run typecheck
+npm run test:unit
 ```
 
-Sign in at `http://localhost:8787/login`. Use any email address: locally, the sign-in code is shown on the page. Then
-make yourself an admin:
+---
 
-```bash
-npm run db:set-admin -- you@example.com
-```
+## Connect Cloudflare and Google
 
-Admins must sign in with **Google** (see below). Once you're signed in with Google, the nav shows **Admin**.
+These steps need your accounts, so a person does them. Do them once, when you are ready to deploy or want Google
+sign-in locally. Each links to its detailed section.
+
+1. **Sign in to Cloudflare:** `npx wrangler login` (opens a browser).
+2. **Create the database:**
+   ```bash
+   npx wrangler d1 create my-app-db        # the database_name from wrangler.toml
+   ```
+   The output prints a block containing `database_id = "…"`. Copy **only that id** into `wrangler.toml`, replacing
+   `REPLACE_DB_ID`. Ignore the `binding = "DB"` line it suggests: keep `binding = "app_db"`.
+3. **Choose where it is served.** With no changes, the app deploys to `https://my-app.<your-subdomain>.workers.dev`.
+   For your own domain (it must be on Cloudflare), in `wrangler.toml` uncomment the `[[routes]]` block and the
+   `NUXT_OAUTH_REDIRECT_ORIGIN` line, and replace `REPLACE_YOUR_DOMAIN` in both.
+4. **Google sign-in:** [Authentication setup](#authentication-setup).
+5. **Email:** [Email backend](#email-backend-cloudflare-email-sending).
+6. **Optional, the database analytics page:** [Database Performance page](#database-performance-page).
+7. **Deploy:** [Deploying to production](#deploying-to-production).
 
 ---
 
@@ -318,16 +346,20 @@ Admins must sign in with **Google** (see below). Once you're signed in with Goog
 
 | The address… | What happens |
 |---|---|
-| is hosted by Google (Gmail, Google Workspace; found by an MX lookup over DNS-over-HTTPS, cached in `email_domains`) | sent to **Google sign-in**, with the address pre-filled |
+| is hosted by Google (Gmail, Google Workspace; found by an MX lookup over DNS-over-HTTPS, cached in `email_domains`) **and** a Google client is configured | sent to **Google sign-in**, with the address pre-filled |
 | belongs to an account with a password | asked for the **password** (with "email me a code instead") |
 | anything else | a 6-character **code** is emailed. A brand-new account then sets a password; an existing one is offered the chance |
 
 Google sign-in adopts an account created earlier by code or by an admin, matching on email, so a person never ends up
-with two accounts.
+with two accounts. Until `NUXT_GOOGLE_CLIENT_ID` is set, nobody is sent to Google and everyone signs in by code.
 
-**Admins must sign in with Google.** An admin session from a password or a code is refused (`server/utils/auth.ts →
-signInMethodAllowed`), so the most powerful accounts get Google's protections (2-step verification, suspicious-login
-detection). The test suites' `test-login` method is the only exception, and it exists only on a developer machine.
+**Forgotten password.** "Email me a code instead" signs the person in, and for the next 15 minutes the account page
+lets them choose a new password without the old one.
+
+**Admins must sign in with Google** on any deployed Worker. An admin session from a password or a code is refused
+(`server/utils/auth.ts → signInMethodAllowed`), so the most powerful accounts get Google's protections (2-step
+verification, suspicious-login detection). The rule is lifted only on a developer machine
+(`NUXT_APP_ENV=development` or `test`), so the admin pages can be built before a Google client exists.
 
 **Sessions** are an HS256 JWT in an `httpOnly` cookie (`app_session`), with a readable `app_authed` cookie the client uses
 to know a session exists. They last 7 days and renew while in use. Every request re-reads the user row, and the JWT carries
@@ -344,41 +376,44 @@ to know a session exists. They last 7 days and renew while in use. Every request
    - scopes: `openid`, `email`, `profile` (the defaults; nothing sensitive)
    - while the app is in **Testing**, only the test users you list can sign in; **Publish** it before launch
 3. **APIs & Services → Credentials → Create credentials → OAuth client ID → Web application**:
-   - **Authorized JavaScript origins**: `http://localhost:8787` and `https://YOUR_DOMAIN`
-   - **Authorized redirect URIs**: `http://localhost:8787/api/auth/callback` and `https://YOUR_DOMAIN/api/auth/callback`
-   - add `http://localhost:8788/api/auth/callback` too if you want to try Google sign-in against the test server
+   - **Authorized JavaScript origins**: `http://localhost:8787` and your production origin
+   - **Authorized redirect URIs**: `http://localhost:8787/api/auth/callback` and
+     `https://YOUR_DOMAIN/api/auth/callback` (or `https://my-app.<your-subdomain>.workers.dev/api/auth/callback`)
 4. Copy the **Client ID** and **Client secret**.
 
-### 2. Set the variables
+### 2. Set the values
 
-| Variable | Local (`.dev.vars`) | Production |
-|---|---|---|
-| `NUXT_GOOGLE_CLIENT_ID` | from step 1 | `npx wrangler secret put NUXT_GOOGLE_CLIENT_ID` |
-| `NUXT_GOOGLE_CLIENT_SECRET` | from step 1 | `npx wrangler secret put NUXT_GOOGLE_CLIENT_SECRET` |
-| `NUXT_SESSION_SECRET` | `openssl rand -hex 32` | `npx wrangler secret put NUXT_SESSION_SECRET` (a **different** value) |
-| `NUXT_OAUTH_REDIRECT_ORIGIN` | `http://localhost:8787` | `[vars]` in `wrangler.toml`: `https://YOUR_DOMAIN` |
-| `NUXT_APP_ENV` | `development` | `[vars]` in `wrangler.toml`: `production` |
-| `NUXT_TEST_LOGIN_SECRET` | optional (the test server mints its own) | never set |
+**Locally**, paste them into `.dev.vars` and restart `npm run dev`:
 
-**Why `NUXT_OAUTH_REDIRECT_ORIGIN`:** with `custom_domain = true` in `wrangler.toml`, the Worker's idea of its own origin
-is wrong in both places. Locally it resolves to the production domain, and in production it uses `http://` instead of
-`https://`. Either way, Google rejects the `redirect_uri`. This variable pins the origin. Keep it as long as
-`[[routes]]` has `custom_domain = true`.
+```bash
+NUXT_GOOGLE_CLIENT_ID=123456789012-abc123def456.apps.googleusercontent.com
+NUXT_GOOGLE_CLIENT_SECRET=(your client secret)
+```
+
+**In production**, they are secrets (you will be prompted for each value):
+
+```bash
+npx wrangler secret put NUXT_GOOGLE_CLIENT_ID
+npx wrangler secret put NUXT_GOOGLE_CLIENT_SECRET
+npx wrangler secret put NUXT_SESSION_SECRET      # openssl rand -hex 32 — NOT the value in .dev.vars
+```
+
+**`NUXT_OAUTH_REDIRECT_ORIGIN`** is needed whenever `wrangler.toml` has `custom_domain = true`. With a custom domain the
+Worker's idea of its own origin is wrong in both places: locally it resolves to the production domain, and in production
+it uses `http://` instead of `https://`. Either way Google rejects the `redirect_uri`. Locally it is
+`http://localhost:8787` (already in `.dev.vars`); in production it is `https://YOUR_DOMAIN` in `wrangler.toml` `[vars]`.
 
 **Rotating `NUXT_SESSION_SECRET`** signs everyone out. That is the emergency "end every session" switch.
 
 ### 3. Make the first admin
 
-Sign in with Google once (which creates your user row), then:
+**Locally:** sign in once, then `npm run db:set-admin -- you@example.com`.
+
+**In production:** sign in **with Google** once (which creates your user row), then run this yourself. It changes the
+live database:
 
 ```bash
-npm run db:set-admin -- you@example.com                     # local
-```
-
-For production, run this yourself: it changes the live database.
-
-```bash
-npx wrangler d1 execute app-db --remote --command "UPDATE users SET role = 'admin' WHERE email = 'you@example.com'"
+npx wrangler d1 execute my-app-db --remote --command "UPDATE users SET role = 'admin' WHERE email = 'you@example.com'"
 ```
 
 After that, manage roles from **Admin → Users**.
@@ -450,7 +485,7 @@ If you add a named environment (`[env.staging]`), repeat this block there: **nam
 NUXT_EMAIL_FROM = "no-reply@example.com"   # must be on the onboarded domain
 ```
 
-The display name is `appName` from `nuxt.config.ts`, so set that to your app's real name. It also heads every email.
+The display name is `APP_NAME` from `nuxt.config.ts`. It also heads every email.
 
 ### 5. Local development
 
@@ -470,7 +505,7 @@ In every case a developer machine (`NUXT_APP_ENV=development` or `test`) also ge
 
 - [ ] Domain shows **Verified** under Email Sending (or `wrangler email sending dns get` shows every record live)
 - [ ] DMARC record exists
-- [ ] `NUXT_EMAIL_FROM` is on that domain; `appName` is set
+- [ ] `NUXT_EMAIL_FROM` is on that domain; `APP_NAME` is set
 - [ ] `[[send_email]]` is in the deployed `wrangler.toml` (and in every `[env.*]` you use)
 - [ ] `NUXT_EMAIL_MOCK` is **not** set in production
 - [ ] Workers Paid plan is active
@@ -491,6 +526,8 @@ email just now".
 | `E_RATE_LIMIT_EXCEEDED` / `E_DAILY_LIMIT_EXCEEDED` | Cloudflare's sending quota; the user sees "try again". Request a higher limit if it's real traffic |
 | `E_RECIPIENT_SUPPRESSED` | the address bounced or complained before. Manage it under Email Sending → Suppressions |
 | mail lands in spam | missing DMARC, a brand-new domain, or a From domain that doesn't match the DKIM domain |
+
+---
 
 ---
 
@@ -533,52 +570,98 @@ samples stop reporting it. To silence a scan you have reviewed and decided to ke
 
 ---
 
+---
+
 ## Configuration reference
 
 Settings live in three places, and each variable belongs in exactly one of them per environment:
 
 | Where | Used by | Committed? | Holds |
 |---|---|---|---|
-| `.dev.vars` | `npm run dev` (and `test:serve`, with test overrides) | **no** (gitignored) | every local setting, secrets included |
+| `.dev.vars` | `npm run dev` | **no** (gitignored) | every local setting, secrets included |
 | `wrangler.toml` `[vars]` | the deployed Worker | **no** (gitignored; `wrangler.toml.example` is the template) | production's non-secret settings |
 | `npx wrangler secret put NAME` | the deployed Worker | stored encrypted at Cloudflare | production's secrets |
 
-| Variable | Local (`.dev.vars`) | Production | Secret? |
-|---|---|---|---|
-| `NUXT_GOOGLE_CLIENT_ID` | your OAuth client ID | `wrangler secret put` | treat as secret |
-| `NUXT_GOOGLE_CLIENT_SECRET` | your OAuth client secret | `wrangler secret put` | **yes** |
-| `NUXT_SESSION_SECRET` | `openssl rand -hex 32` | `wrangler secret put`, a **different** value | **yes** |
-| `NUXT_OAUTH_REDIRECT_ORIGIN` | `http://localhost:8787` | `[vars]`: `https://YOUR_DOMAIN` | no |
-| `NUXT_APP_ENV` | `development` | `[vars]`: `production` | no |
-| `NUXT_EMAIL_FROM` | any address | `[vars]`: an address on your onboarded domain | no |
-| `NUXT_EMAIL_MOCK` | `true` | **unset** | no |
-| `NUXT_TEST_LOGIN_SECRET` | empty or random | **never set** | yes |
-| `NUXT_CLOUDFLARE_API_TOKEN` | optional | `wrangler secret put` (optional) | **yes** |
-| `NUXT_CLOUDFLARE_ACCOUNT_ID` | optional | `[vars]` (optional) | no |
-| `NUXT_CLOUDFLARE_D1_DATABASE_ID` | optional | `[vars]` (optional) | no |
+Each `NUXT_*` variable fills the matching `runtimeConfig` key in `nuxt.config.ts`: `NUXT_SESSION_SECRET` becomes
+`sessionSecret`, and so on.
 
-The test server (`npm run test:serve`) reads your `.dev.vars` but overrides `NUXT_APP_ENV` (`test`), `NUXT_EMAIL_MOCK`
-(`true`), `NUXT_OAUTH_REDIRECT_ORIGIN` (`:8788`) and `NUXT_TEST_LOGIN_SECRET` (fresh each run). It works even with no
-`.dev.vars`.
+### `.dev.vars`, line by line
 
-**Before every commit**, `git status` should never list `.dev.vars` or `wrangler.toml`. Both are in `.gitignore`. If
-you ever commit a secret, rotate it (create a new value and `wrangler secret put` it): deleting the commit isn't enough
-once it has been pushed.
+`npm run setup` creates this file and it works as created. The format is `KEY=value`, one per line, with no quotes and
+no spaces around `=`. Restart `npm run dev` after changing it.
+
+| Variable | What to put | Needed locally? |
+|---|---|---|
+| `NUXT_SESSION_SECRET` | 64 hex characters. `npm run setup` generates it; by hand, `openssl rand -hex 32` | **yes**: every sign-in fails without it |
+| `NUXT_GOOGLE_CLIENT_ID` | the Client ID from [Authentication setup](#1-create-the-google-oauth-client); it ends in `.apps.googleusercontent.com` | no: leave empty and everyone signs in by code |
+| `NUXT_GOOGLE_CLIENT_SECRET` | the Client secret from the same screen | with the ID |
+| `NUXT_OAUTH_REDIRECT_ORIGIN` | `http://localhost:8787` | keep the default |
+| `NUXT_APP_ENV` | `development`. This is what shows sign-in codes on the page and lets a local admin sign in without Google | keep the default |
+| `NUXT_EMAIL_FROM` | any address; nothing is sent while mock mode is on | keep the default |
+| `NUXT_EMAIL_MOCK` | `true`: mail is printed in the terminal | keep the default |
+| `NUXT_TEST_LOGIN_SECRET` | empty (the test server mints its own) | no |
+| `NUXT_CLOUDFLARE_API_TOKEN`, `NUXT_CLOUDFLARE_ACCOUNT_ID`, `NUXT_CLOUDFLARE_D1_DATABASE_ID` | empty, or see [Database Performance page](#database-performance-page) | no |
+
+A finished `.dev.vars` with Google sign-in enabled looks like this (your values will differ):
+
+```bash
+NUXT_SESSION_SECRET=3f9c…(64 hex characters)…a1
+NUXT_GOOGLE_CLIENT_ID=123456789012-abc123def456.apps.googleusercontent.com
+NUXT_GOOGLE_CLIENT_SECRET=(your client secret)
+NUXT_OAUTH_REDIRECT_ORIGIN=http://localhost:8787
+NUXT_APP_ENV=development
+NUXT_EMAIL_FROM=no-reply@example.com
+NUXT_EMAIL_MOCK=true
+NUXT_TEST_LOGIN_SECRET=
+NUXT_CLOUDFLARE_API_TOKEN=
+NUXT_CLOUDFLARE_ACCOUNT_ID=
+NUXT_CLOUDFLARE_D1_DATABASE_ID=
+```
+
+### `wrangler.toml`, line by line
+
+| Setting | What to put | When |
+|---|---|---|
+| `name` | your Worker's name: lowercase letters, numbers, hyphens | before deploying |
+| `[[routes]]` (commented out) | uncomment and set `pattern` to your domain to serve the app there | optional |
+| `[vars]` `NUXT_APP_ENV` | `"production"` | leave as is |
+| `[vars]` `NUXT_EMAIL_FROM` | an address on the domain you onboard to Email Sending | before deploying |
+| `[vars]` `NUXT_OAUTH_REDIRECT_ORIGIN` (commented out) | `"https://YOUR_DOMAIN"`; uncomment together with `[[routes]]` | with a custom domain |
+| `[vars]` `NUXT_CLOUDFLARE_ACCOUNT_ID`, `NUXT_CLOUDFLARE_D1_DATABASE_ID` (commented out) | see [Database Performance page](#database-performance-page) | optional |
+| `[[send_email]]` `name = "EMAIL"` | leave as is | |
+| `[[d1_databases]]` `binding` | `"app_db"`: leave as is | |
+| `[[d1_databases]]` `database_name` | your database's name | before `d1 create` |
+| `[[d1_databases]]` `database_id` | the id printed by `npx wrangler d1 create` | before deploying |
+
+### Production values at a glance
+
+| Variable | Where | Secret? |
+|---|---|---|
+| `NUXT_SESSION_SECRET` | `wrangler secret put` (a different value from local) | **yes** |
+| `NUXT_GOOGLE_CLIENT_ID`, `NUXT_GOOGLE_CLIENT_SECRET` | `wrangler secret put` | **yes** |
+| `NUXT_CLOUDFLARE_API_TOKEN` (optional) | `wrangler secret put` | **yes** |
+| `NUXT_APP_ENV`, `NUXT_EMAIL_FROM`, `NUXT_OAUTH_REDIRECT_ORIGIN`, the two Cloudflare IDs | `wrangler.toml` `[vars]` | no |
+| `NUXT_EMAIL_MOCK`, `NUXT_TEST_LOGIN_SECRET` | **never set in production** | |
+
+**Never** put production values in `.dev.vars`, and never put secrets in `wrangler.toml`. `git status` should never
+list `.dev.vars` or `wrangler.toml`. If you ever commit a secret, rotate it (create a new value and
+`wrangler secret put` it): deleting the commit isn't enough once it has been pushed.
 
 ---
 
 ## Deploying to production
 
-You run these yourself; an agent should never deploy.
+A person runs these; an AI assistant should never deploy. Finish
+[Connect Cloudflare and Google](#connect-cloudflare-and-google) first.
 
-1. **Secrets** (once):
+1. **Secrets** (once; each command prompts for the value):
    ```bash
+   npx wrangler secret put NUXT_SESSION_SECRET           # openssl rand -hex 32
    npx wrangler secret put NUXT_GOOGLE_CLIENT_ID
    npx wrangler secret put NUXT_GOOGLE_CLIENT_SECRET
-   npx wrangler secret put NUXT_SESSION_SECRET
    npx wrangler secret put NUXT_CLOUDFLARE_API_TOKEN     # optional, for /admin/database
    ```
-2. **Check `[vars]`** in `wrangler.toml`: `NUXT_APP_ENV = "production"`, `NUXT_OAUTH_REDIRECT_ORIGIN`, `NUXT_EMAIL_FROM`.
+2. **Check `wrangler.toml`:** no `REPLACE_` values left in the lines you use (`grep -n REPLACE_ wrangler.toml`).
 3. **Migrations first:**
    ```bash
    npm run db:migrate:check      # exit 2 = migrations pending on production
@@ -586,27 +669,180 @@ You run these yourself; an agent should never deploy.
    ```
    `npm run deploy` does **not** migrate. Code that expects a column the database doesn't have yet breaks production.
 4. **Deploy:** `npm run deploy`
-5. **Verify:** sign in with Google, check `/api/health` returns `{"ok":true}`, request a code for a non-Google address,
-   and open **Admin → Errors** to confirm it's empty.
+5. **Verify:**
+   - `https://YOUR_APP/api/health` returns `{"ok":true}`
+   - sign in with Google, then make yourself the first admin ([step 3 above](#3-make-the-first-admin))
+   - request a code for a non-Google address and check it arrives
+   - **Admin → Errors** is empty
+
+---
+
+## Build your first feature
+
+One feature, end to end, the way the template expects it: a private list of notes. Use it as the pattern for your own.
+
+**1. The table.** Add it to `server/utils/db/schema.ts`:
+
+```ts
+export const notes = sqliteTable('notes', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  userId: integer('user_id').notNull().references(() => users.id),
+  body: text('body').notNull(),
+  createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
+}, (table) => [
+  // The list filters by user and sorts by date, so the index leads with both.
+  index('notes_user_created_idx').on(table.userId, table.createdAt),
+])
+```
+
+**2. The migration.** Hand-write `drizzle/migrations/0004_Notes.sql` (the next number in sequence), ending with the
+tracker insert, then run `npm run db:migrate`:
+
+```sql
+CREATE TABLE IF NOT EXISTS `notes` (
+  `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+  `user_id` INTEGER NOT NULL REFERENCES `users`(`id`),
+  `body` TEXT NOT NULL,
+  `created_at` INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS `notes_user_created_idx` ON `notes` (`user_id`, `created_at`);
+
+INSERT INTO __drizzle_migrations (hash, created_at)
+SELECT '0004_Notes', (unixepoch() * 1000)
+WHERE NOT EXISTS (SELECT 1 FROM __drizzle_migrations WHERE hash = '0004_Notes');
+```
+
+**3. The API.** `server/api/notes/index.get.ts`: guarded, paged, with the count sharing the WHERE and an `id`
+tie-breaker on the sort:
+
+```ts
+import { desc, eq, sql } from 'drizzle-orm'
+import { notes } from '~/server/utils/db/schema'
+
+export default defineEventHandler(async (event) => {
+  const session = await requireSession(event)
+  const { page, pageSize, offset } = parsePaging(getQuery(event), { defaultSize: 25, maxSize: 100 })
+  const db = useDb(event)
+  const mine = eq(notes.userId, session.sub)
+
+  const [countRow] = await db.select({ count: sql<number>`count(*)` }).from(notes).where(mine)
+  const rows = await db.select().from(notes).where(mine)
+    .orderBy(desc(notes.createdAt), desc(notes.id)).limit(pageSize).offset(offset)
+
+  return { notes: rows, page, pageSize, total: Number(countRow?.count ?? 0) }
+})
+```
+
+`server/api/notes/index.post.ts`: validate every field (JSON can carry any type) and answer bad input with 422:
+
+```ts
+import { notes } from '~/server/utils/db/schema'
+import { textOf } from '~/utils/text-input'
+
+export default defineEventHandler(async (event) => {
+  const session = await requireSession(event)
+  const body = await readBody<{ body?: unknown } | null>(event)
+  const text = textOf(body?.body).trim()
+  if (!text || text.length > 2000) {
+    throw createError({ statusCode: 422, data: { errors: { body: 'Write between 1 and 2,000 characters' } } })
+  }
+  const [note] = await useDb(event).insert(notes)
+    .values({ userId: session.sub, body: text, createdAt: new Date() }).returning()
+  setResponseStatus(event, 201)
+  return note
+})
+```
+
+**4. The page.** `pages/notes/index.vue`: opt in to `auth`, fetch on the client with an explicit key, refresh after a
+write:
+
+```vue
+<template>
+  <div class="mx-auto max-w-content px-4 py-12">
+    <h1 class="text-3xl font-bold text-slate-900">Notes</h1>
+    <form class="mt-6 flex gap-2" @submit.prevent="add">
+      <input
+        v-model="draft"
+        data-test="note-input"
+        aria-label="New note"
+        class="min-h-[44px] w-full touch-manipulation rounded-lg border border-slate-300 px-3 py-2 text-sm"
+      >
+      <button
+        type="submit"
+        data-test="note-add"
+        class="min-h-[44px] touch-manipulation rounded-lg bg-blue-600 px-4 text-sm font-medium text-white hover:bg-blue-700"
+      >
+        Add
+      </button>
+    </form>
+    <p v-if="error" class="mt-2 text-sm text-red-600">{{ error }}</p>
+    <ul class="mt-6 space-y-2" data-test="note-list">
+      <li v-for="note in data?.notes ?? []" :key="note.id" class="rounded-lg border border-slate-200 bg-white p-3 text-sm">
+        {{ note.body }}
+      </li>
+    </ul>
+    <TablePager
+      v-if="data"
+      v-model:page="page"
+      :page-size="data.pageSize"
+      :total="data.total"
+      :pending="pending"
+      label="note"
+      test-id="notes"
+    />
+  </div>
+</template>
+
+<script setup lang="ts">
+import { apiErrorMessage } from '~/utils/api-error'
+
+definePageMeta({ middleware: ['auth'] })
+useHead({ title: 'Notes' })
+
+interface Note { id: number; body: string; createdAt: string }
+
+const page = ref(1)
+const { data, pending, refresh } = useApiFetch<{ notes: Note[]; page: number; pageSize: number; total: number }>('/api/notes', {
+  key: 'notes',
+  server: false,
+  query: computed(() => ({ page: page.value })),
+})
+
+const draft = ref('')
+const error = ref('')
+async function add() {
+  error.value = ''
+  try {
+    await apiFetch('/api/notes', { method: 'POST', body: { body: draft.value } })
+    draft.value = ''
+    await refresh()
+  } catch (err: unknown) {
+    error.value = apiErrorMessage(err, 'Could not save the note. Please try again.')
+  }
+}
+</script>
+```
+
+**5. The nav link.** Add `{ to: '/notes', label: 'Notes' }` to `LINKS` in `components/AppNav.vue`. It appears in the
+desktop and mobile menus.
+
+**6. The query-plan guard.** `notes` grows with use, so seed it in `tests/unit/support/query-plan.ts` and add a scenario
+to `tests/unit/query-plans.test.ts` that calls the list route and names `notes_user_created_idx`. The count is an exact
+pager total, so it needs an `ACCEPTED_FULL_READS` entry with the reason, or a cap. `npm run test:unit` then fails if a
+later change makes the list scan the table.
+
+**7. The tests.** An API test in `tests/api/` (signed out gets 401; one user cannot see another's notes; bad input gets
+422) and a Playwright spec in `tests/e2e/` using the `data-test` ids. Run them with `npm run test:serve` in one terminal
+and `npm run test:api` / `npm run test:e2e` in another.
+
+**8. Hand-off.** `npm run lint`, `npm run typecheck`, `npm run test:unit`. Production needs
+`npm run db:migrate:remote` before the next deploy: say so.
 
 ---
 
 ## Customizing
 
-### Placeholder content
-
-| File | What to change |
-|---|---|
-| `pages/index.vue` | headline, value proposition, feature cards |
-| `pages/about.vue` | About content |
-| `pages/privacy.vue`, `pages/terms.vue` | **your real policies, before launch** |
-| `components/AppNav.vue` | logo, app name, `LINKS` |
-| `components/AppFooter.vue` | name, tagline, links, legal name |
-| `pages/admin/index.vue` | a card for each admin page you add |
-
-Every placeholder is marked `REPLACE` in the source.
-
-### A new page
+### A new public page
 
 ```vue
 <template>
@@ -620,37 +856,24 @@ useHead({ title: 'My page' })
 </script>
 ```
 
-Add it to `LINKS` in `components/AppNav.vue` to put it in both the desktop and mobile menus.
+Add it to `LINKS` in `components/AppNav.vue` to put it in both menus.
 
-### A protected page
+### An admin page
 
-```vue
-<script setup lang="ts">
-definePageMeta({ middleware: ['auth'] })              // admin: ['auth', 'admin']
-
-const { data } = useApiFetch<MyResponse>('/api/my-data', { key: 'my-data', server: false })
-</script>
-```
-
-Client code calls the API only through `useApiFetch` (reads) and `apiFetch` (writes), from `composables/useApi.ts`. ESLint
-rejects a bare `useFetch` or `$fetch`. Protected pages use `server: false`. On the server, start the handler with
-`await requireSession(event)` or `await requireAdmin(event)`.
-
-### A new table
-
-Load the `db-migration` skill (`.claude/skills/db-migration/`) or follow it by hand:
-1. Edit `server/utils/db/schema.ts`.
-2. Write `drizzle/migrations/NNNN_Name.sql` by hand (`npm run db:generate` gives you a draft) and end it with the tracker
-   insert.
-3. `npm run db:migrate`.
-4. If the table grows with use, seed it in `tests/unit/support/query-plan.ts`, and add a query-plan scenario for its hot
-   queries.
+`definePageMeta({ middleware: ['auth', 'admin'] })` on the page, `await requireAdmin(event)` first in every route it
+calls, and a card for it in `pages/admin/index.vue`.
 
 ### R2 object storage
 
 Uncomment the `[[r2_buckets]]` block in `wrangler.toml`, run `npx wrangler r2 bucket create my-app-bucket`, and read it in
 server routes as `event.context.cloudflare.env.app_bucket` (declare it in `server/types/cloudflare.d.ts`). Upload routes
 exceed the 64 KB body cap: give them their own limit in `server/utils/body-limits.ts`.
+
+### Cookie names
+
+`app_session` and `app_authed` only need renaming if two apps share one hostname. Change `sessionCookieName` in
+`nuxt.config.ts`, and `AUTH_INDICATOR_COOKIE` in both `server/utils/session.ts` and
+`plugins/session-keepalive.client.ts`.
 
 ---
 
@@ -661,18 +884,24 @@ explains one script without running it.
 
 | Script | What it does |
 |---|---|
+| `setup` | first-time local setup: creates `wrangler.toml` and `.dev.vars`, generates a session secret |
 | `dev` | check the port → migrate → build → `wrangler dev` on :8787 |
 | `build` · `typecheck` · `lint` · `lint:fix` | build, type-check, lint |
 | `lockfile:check` | fail if `package-lock.json` is out of step with `package.json` |
-| `deploy` | build and deploy to production (**you run it**) |
+| `deploy` | build and deploy to production (**a person runs it**) |
 | `db:generate` | draft SQL from schema changes |
 | `db:migrate` · `db:migrate:remote` · `db:migrate:both` | apply pending migrations locally / to production / both |
 | `db:migrate:check` | report pending production migrations (exit 2 = pending) |
-| `db:backup` · `db:backup:remote` · `db:restore` | export to `db-backups/`, restore from a file |
-| `db:set-admin` | make a user an admin (local) |
+| `db:backup` · `db:backup:remote` | export the whole database to one file in `db-backups/` |
+| `db:restore` | load a backup into an **empty** database |
+| `db:set-admin` | make an existing user an admin (local) |
 | `db:tables` · `db:users` | list local tables / users |
 | `db:studio` | Drizzle Studio |
 | `test:unit` · `test:serve` · `test:api` · `test:e2e` · `test:unlock` | see [Testing](#testing) |
+
+**Backups** contain email addresses and password hashes. `db-backups/` is gitignored; keep the files somewhere safe.
+A backup restores into an empty database: locally, delete `.wrangler/state` first; for production, restore into a newly
+created database and point `wrangler.toml` at it.
 
 ---
 
@@ -685,9 +914,9 @@ explains one script without running it.
 | End-to-end (Playwright, desktop and `@mobile`) | `npm run test:e2e` | `npm run test:serve` running |
 
 `npm run test:serve` builds the app and serves it on **:8788** against its **own** D1 state (`.wrangler/test-state`), so
-your dev database is never touched. It pins test values over your `.dev.vars`: the test environment, mock email, and a
-fresh test-login secret for each session. Both runners take a lock (`npm run test:unlock` clears one left by a killed
-run) and seed `admin@example.test` and `user@example.test`.
+your dev database is never touched. It needs `wrangler.toml` (`npm run setup`) but not `.dev.vars`: it pins its own
+session secret, test-login secret, test environment and mock email on every run. Both runners take a lock
+(`npm run test:unlock` clears one left by a killed run) and seed `admin@example.test` and `user@example.test`.
 
 The **query-plan guard** builds a SQLite database from every migration, fills it with production-shaped rows, runs the real
 handlers, and EXPLAINs each statement, both with and without ANALYZE statistics. A table scan fails the test and names
@@ -695,8 +924,8 @@ the statement. D1 bills by rows read, and Miniflare's tiny local tables hide sca
 
 First run of Playwright: `npx playwright install chromium`. Details for writing tests: `.claude/skills/testing/SKILL.md`.
 
-**CI** (`.github/workflows/ci.yml`) runs lockfile check, lint, typecheck and unit tests on every push and pull request. It
-needs no secrets.
+**CI** (`.github/workflows/ci.yml`) runs the lockfile check, lint, typecheck and unit tests on pull requests and on
+pushes to `main`. It needs no secrets.
 
 ---
 
@@ -719,7 +948,7 @@ back to the console.
 
 ---
 
-## Security defaults
+## Security in detail
 
 - **Sessions:**
   - HS256 with the algorithm and audience pinned
@@ -727,15 +956,19 @@ back to the console.
   - revocable through `session_version`
 - **CSRF:** same-origin middleware refuses cross-site `POST`/`PUT`/`PATCH`/`DELETE`, and sign-out ignores cross-site
   requests.
-- **Bodies:** `/api` requests over 64 KB are refused before parsing.
+- **Bodies:** `/api` requests over 64 KB are refused before parsing (`/api/webhooks/` is exempt: webhooks verify their
+  own signature).
 - **Redirects:** every post-sign-in redirect must be a path on this site (`utils/internal-path.ts`).
 - **Headers:** `X-Frame-Options: DENY`, `nosniff`, `strict-origin-when-cross-origin`, HSTS and a restrictive
   `Permissions-Policy`; `noindex` on `/api/**` (`routeRules` in `nuxt.config.ts`).
 - **CSP:** not set by default, because a wrong CSP breaks pages silently. To add one, put a `Content-Security-Policy`
-  header on `/**` in `routeRules`. Start with `Content-Security-Policy-Report-Only` and `default-src 'self'`, plus
-  `img-src 'self' https://lh3.googleusercontent.com` for Google avatars if you show them, then enforce it once the
-  reports are clean.
+  header on `/**` in `routeRules`. Start with `Content-Security-Policy-Report-Only` and `default-src 'self'`, plus the
+  Google Fonts hosts the template loads (`fonts.googleapis.com` for styles, `fonts.gstatic.com` for fonts), then
+  enforce it once the reports are clean.
 - **Environment:** `NUXT_APP_ENV` must be set explicitly. Unset is neither production nor a developer machine.
+- **Known limits:** the sign-in rate limits count recent rows and then insert, so a burst of parallel requests can
+  overshoot a limit before the counts catch up. Put Cloudflare's rate-limiting rules in front of `/api/auth/*` for a
+  hard ceiling.
 
 ---
 
@@ -755,10 +988,10 @@ back to the console.
 │   ├── account/                  # My account
 │   └── admin/                    # dashboard, users/, errors, database
 ├── plugins/                      # build-update notice, session keep-alive
-├── scripts/                      # dev, deploy, migrate, backup/restore, help; lib/ = catalog and --help
+├── scripts/                      # setup, dev, deploy, migrate, backup/restore, help; lib/ = catalog and --help
 ├── server/
 │   ├── api/auth/                 # google, callback, email/{request,verify}, password/login, session, logout, test-login
-│   ├── api/account/              # profile, password
+│   ├── api/account/              # PATCH name, POST password
 │   ├── api/admin/                # users, errors, database
 │   ├── middleware/               # body limit, same-origin
 │   ├── plugins/error-logger.ts   # 5xx → error_logs
@@ -773,22 +1006,30 @@ back to the console.
 
 ## Troubleshooting
 
+**`wrangler.toml not found`**: run `npm run setup`.
+
 **`port 8787 is already in use`**: another Wrangler is running, and `npm run dev` stops rather than fight it. Find it
 with `lsof -i :8787` and stop it.
 
-**`D1 binding app_db not available`**: `binding` in `wrangler.toml` must match `server/utils/db/index.ts`.
+**My change doesn't show up**: `wrangler dev` serves the build. Stop `npm run dev` and start it again.
+
+**Sign-in fails for everyone locally**: `NUXT_SESSION_SECRET` is empty in `.dev.vars`. Run `npm run setup`, then restart.
+
+**"Google sign-in is not set up for this site yet"**: `NUXT_GOOGLE_CLIENT_ID` is empty. Sign in by email code, or add
+the Google client ([Authentication setup](#authentication-setup)).
 
 **OAuth `redirect_uri_mismatch`, or a 400 at `/api/auth/callback`**: the URI registered in Google must exactly match
 `http://localhost:8787/api/auth/callback` or `https://YOUR_DOMAIN/api/auth/callback`, with no trailing slash. With
-`custom_domain = true`, also check that `NUXT_OAUTH_REDIRECT_ORIGIN` is set (see
-[Authentication setup](#2-set-the-variables)).
+`custom_domain = true`, also check that `NUXT_OAUTH_REDIRECT_ORIGIN` is set.
 
-**"Admins must sign in with Google"**: expected. Sign out and use **Continue with Google**.
+**"Admin accounts sign in with Google"** (production): expected. Sign out and use **Continue with Google**.
 
-**Signed out after a deploy or restart**: `NUXT_SESSION_SECRET` changed, or it isn't set (every sign-in then fails).
+**Signed out after a deploy or restart**: `NUXT_SESSION_SECRET` changed.
 
 **No code arrives**: locally, the code is on the page and in the terminal. In production, see
 [Troubleshooting email](#troubleshooting-email).
+
+**`D1 binding app_db not available`**: `binding` in `wrangler.toml` must be `"app_db"`.
 
 **`npm run test:api` says the server isn't ready**: start `npm run test:serve` in another terminal first. "Another test
 run already owns the test server" means a run is in progress, or a killed run left a lock: `npm run test:unlock`.
@@ -797,3 +1038,18 @@ run already owns the test server" means a run is in progress, or a killed run le
 It's harmless.
 
 **`postinstall` fails**: run `npm install` again once `@cloudflare/unenv-preset` is installed.
+
+---
+
+## Why Nuxt + Cloudflare?
+
+**Cloudflare Workers** run your server code in data centers close to each user, with no servers to manage, no cold
+starts and per-request pricing. **D1** (SQLite), **R2** (object storage), **KV** and **Queues** are first-party services
+that plug straight into a Worker. Local development runs the real Workers runtime (Miniflare), so what works locally
+works in production.
+
+**Nuxt 4** is a full-stack Vue 3 framework: file-based routing, API routes beside your pages, SSR with hydration,
+auto-imports, Tailwind integration and end-to-end TypeScript. It builds a Workers bundle with one config flag.
+
+Together they give an early-stage product a production-grade deployment, with authentication, a relational database,
+email and a CDN, for the price of the Workers Paid plan ($5/month), and they scale without re-architecting.

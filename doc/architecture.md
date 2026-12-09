@@ -16,6 +16,10 @@ ignored.
 **The script catalog** (`scripts/lib/script-catalog.mjs`, `npm run help`) is the one place a person or an agent learns
 what a script does, whether it touches Cloudflare, and whether it's theirs to run.
 
+**One source for each name.** Scripts read the database name from `wrangler.toml` (`scripts/lib/db-name.mjs`) and
+pages read the app's name from `runtimeConfig.public.appName`. A name typed into a dozen files means a rename
+can miss one, and a script left on the old database name fails only when someone finally runs it.
+
 **Lockfile check.** `npm ci` in CI fails on any drift between `package.json` and `package-lock.json`. Catching it
 locally (`npm run lockfile:check`) saves a red build. `.npmrc` pins `legacy-peer-deps=false` so one machine's npm
 config can't write a lockfile another machine can't install.
@@ -114,18 +118,31 @@ Rotating `NUXT_SESSION_SECRET` ends every session at once.
 
 **Admins via Google only.** A password can be phished or reused, and an emailed code is only as strong as the mailbox.
 Google adds 2-step verification and suspicious-login detection. The rule lives in `signInMethodAllowed` and applies at
-every request, not just at sign-in.
+every request, not just at sign-in. It is lifted only where `isLocalEnv` is true, so the admin pages can be built and
+tested before a Google OAuth client exists. Likewise, nobody is routed to Google until a client ID is configured.
 
 **Choosing the sign-in path from the address.** Google-hosted domains are detected by an MX lookup over
 DNS-over-HTTPS, which also catches Workspace domains. The result is cached in `email_domains`, so it costs one lookup per
 domain. Rows created by an emailed code or by an admin carry `google_sub = 'pending:<uuid>'` until a Google sign-in
 adopts them by email.
 
+**Replacing a forgotten password.** Changing a password needs the current one, so a stolen cookie can't become
+permanent ownership. The exception is a session that began with an emailed code in the last 15 minutes: that person
+has just proved they own the mailbox, which is the same proof that would sign them in anyway.
+
+**The last admin.** Demote, disable and delete carry "another active admin exists" in the `UPDATE`'s own `WHERE`
+(`server/utils/last-admin.ts`), backed by a partial index over admin rows. Checked beforehand instead, two admins
+removing each other at the same moment would each see the other as the one remaining.
+
 **Codes and passwords.**
 - Codes are stored hashed, expire in 15 minutes and allow 5 attempts. Requests are capped per address, per IP and per
   site per hour, which bounds both brute force and the mail bill.
 - Passwords use PBKDF2-SHA256 at the Workers maximum iteration count.
 - The `password_events` ledger enforces per-address attempt limits and per-IP probe limits.
+- Those limits count recent rows and then insert one, so a burst of parallel requests can overshoot before the counts
+  catch up. They bound sustained guessing, not a single burst. Cloudflare rate-limiting rules on `/api/auth/*` are the
+  hard ceiling.
+- Both sign-in ledgers hold email and IP addresses and are pruned after 90 days, on about 1 in 100 sign-in requests.
 - `burnPasswordTime` makes a missing account take as long as a wrong password, so timing doesn't reveal which addresses
   have accounts.
 
@@ -136,7 +153,10 @@ test-login. Unset is neither (`utils/app-env.ts`).
 **Request hardening.**
 - **Same-origin writes:** `Sec-Fetch-Site`, with `Origin` as the fallback. `SameSite=Lax` cookies don't cover every
   cross-site write.
-- **64 KB body cap:** measured even without `Content-Length`, so a multi-megabyte JSON body is never parsed.
+- **64 KB body cap:** on every `/api` route except `/api/webhooks/`, and measured even without `Content-Length`, so
+  a multi-megabyte JSON body is never parsed.
+- **Body fields are `unknown`:** `{"email": 123}` is valid JSON. A handler that calls `.trim()` on it throws, which
+  turns bad input into a 500 and lets anyone fill the error log. `textOf()` and `usableEmail()` make it a 422.
 - **Internal-only redirect paths:** `/login?redirect=//evil.example` would otherwise be a ready-made phishing link.
 - **OAuth `state` bound to the browser by a cookie:** a stolen callback URL can't sign in someone else.
 
