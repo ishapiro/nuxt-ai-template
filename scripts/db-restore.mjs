@@ -9,6 +9,9 @@
 
 import { execFileSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
+import { exitOnHelp } from './lib/cli-help.mjs'
+
+exitOnHelp(import.meta.url)
 
 // REPLACE: Change 'app-db' to your database name
 const DATABASE_NAME = process.env.DB_NAME || 'app-db'

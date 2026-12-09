@@ -7,6 +7,8 @@
 #
 # Then run:
 #   DRIZZLE_DB_URL="file:/absolute/path/to/xxx.sqlite" npm run db:studio
+source "$(dirname "$0")/lib/sh-help.sh"
+exit_on_help "$0" "$@"
 set -e
 cd "$(dirname "$0")/.."
 if [ -z "$DRIZZLE_DB_URL" ]; then
