@@ -1,34 +1,27 @@
 import { eq } from 'drizzle-orm'
 import { users } from '~/server/utils/db/schema'
-import { getSessionCookie, verifySession } from '~/server/utils/session'
 
+// The signed-in user for the client (nav, middleware), or null. getOptionalSession already
+// re-checked the account row (disabled, deleted, session version, admin sign-in method) and
+// renewed an ageing cookie.
 export default defineEventHandler(async (event) => {
-  const config = useRuntimeConfig(event)
-  const { sessionSecret, sessionCookieName } = config
+  const session = await getOptionalSession(event)
+  if (!session) return { user: null }
 
-  if (!sessionSecret) return { user: null }
-
-  const token = getSessionCookie(event, sessionCookieName)
-  if (!token) return { user: null }
-
-  const payload = await verifySession(token, sessionSecret)
-  if (!payload) return { user: null }
-
-  const db = useDb(event)
-  const [userRow] = await db
-    .select({ role: users.role, deletedAt: users.deletedAt })
+  const [row] = await useDb(event)
+    .select({ name: users.name, passwordHash: users.passwordHash })
     .from(users)
-    .where(eq(users.id, payload.sub))
+    .where(eq(users.id, session.sub))
     .limit(1)
-
-  if (!userRow || userRow.deletedAt) return { user: null }
 
   return {
     user: {
-      id: payload.sub,
-      email: payload.email,
-      name: payload.name,
-      role: userRow.role,
+      id: session.sub,
+      email: session.email,
+      name: row?.name ?? session.name,
+      role: session.role,
+      // Whether a password is set, never the hash itself.
+      hasPassword: !!row?.passwordHash,
     },
   }
 })

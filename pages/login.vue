@@ -1,12 +1,14 @@
 <template>
   <div class="flex min-h-[calc(100vh-8rem)] items-center justify-center px-4 py-12">
     <div class="w-full max-w-sm">
-      <div class="rounded-2xl border border-slate-200 border-t-4 border-t-blue-600 bg-white p-8 shadow-sm">
+      <div class="overflow-hidden rounded-2xl border border-slate-200 border-t-4 border-t-blue-600 bg-white shadow-sm">
+        <div class="p-8">
         <div class="text-center">
           <!-- REPLACE: Update heading and sub-text for your app -->
-          <h1 class="text-2xl font-bold text-slate-900">Sign in</h1>
+          <h1 class="text-2xl font-bold text-slate-900">Sign in or create an account</h1>
           <p class="mt-2 text-sm text-slate-500">
-            Use your Google account to continue
+            A Gmail or Google Workspace address is the smoothest way in — one tap, nothing to type.
+            Any other email works too.
           </p>
         </div>
 
@@ -29,25 +31,194 @@
           {{ errorMessage }}
         </div>
 
+        <!-- Divider -->
+        <div class="my-6 flex items-center gap-3">
+          <span class="h-px flex-1 bg-slate-200" />
+          <span class="text-xs font-medium uppercase tracking-wide text-slate-400">or</span>
+          <span class="h-px flex-1 bg-slate-200" />
+        </div>
+
+        <!-- Email code login -->
+        <div>
+          <h2 class="text-sm font-semibold text-slate-900">Sign in with your email address</h2>
+
+          <form v-if="emailStage === 'entry'" class="mt-3 space-y-3" @submit.prevent="submitEmail(false)">
+            <input
+              v-model="email"
+              data-test="email-input"
+              type="email"
+              autocomplete="email"
+              inputmode="email"
+              placeholder="you@example.com"
+              class="min-h-[44px] w-full touch-manipulation rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+            >
+            <button
+              type="submit"
+              data-test="email-continue"
+              :disabled="emailBusy || !email.trim()"
+              class="min-h-[44px] w-full touch-manipulation rounded-xl bg-blue-600 px-6 py-3 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+            >
+              {{ emailBusy ? 'Checking…' : 'Continue' }}
+            </button>
+            <p data-test="email-code-notice" class="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">
+              No password? No problem. When you press Continue, we email you a 6-character code.
+              Open that email, type the code into the box that appears here, and you're signed in.
+              Use an email address you can open right now.
+            </p>
+          </form>
+
+          <form v-else-if="emailStage === 'signin'" class="mt-3 space-y-3" @submit.prevent="signInWithPassword">
+            <p class="text-xs text-slate-500">
+              Signing in as <span class="font-medium text-slate-800">{{ email }}</span>
+            </p>
+            <input
+              v-model="signInPassword"
+              data-test="email-password-input"
+              type="password"
+              autocomplete="current-password"
+              placeholder="Your password"
+              class="min-h-[44px] w-full touch-manipulation rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+            >
+            <button
+              type="submit"
+              data-test="email-signin"
+              :disabled="emailBusy || !signInPassword"
+              class="min-h-[44px] w-full touch-manipulation rounded-xl bg-blue-600 px-6 py-3 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+            >
+              {{ emailBusy ? 'Signing in…' : 'Sign in' }}
+            </button>
+            <button
+              type="button"
+              data-test="email-use-code"
+              :disabled="emailBusy"
+              class="min-h-[44px] w-full touch-manipulation rounded-xl border border-slate-300 bg-white px-6 py-3 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+              @click="submitEmail(true)"
+            >
+              Forgot it? Email me a code instead
+            </button>
+            <button
+              type="button"
+              data-test="email-restart"
+              class="min-h-[44px] w-full touch-manipulation text-xs font-medium text-slate-500 hover:text-slate-700"
+              @click="resetEmail"
+            >
+              Use a different email address
+            </button>
+          </form>
+
+          <div v-else-if="emailStage === 'google'" class="mt-3 space-y-3">
+            <p class="rounded-lg bg-blue-50 px-3 py-2 text-xs text-blue-800">
+              <span class="font-medium">{{ email }}</span> is a Google account, so we sent you to Google
+              to sign in.
+            </p>
+            <a
+              :href="googleHintHref"
+              data-test="email-google-continue"
+              class="inline-flex min-h-[44px] w-full touch-manipulation items-center justify-center rounded-xl bg-blue-600 px-6 py-3 text-sm font-medium text-white hover:bg-blue-700"
+            >
+              Continue with Google
+            </a>
+            <button
+              type="button"
+              data-test="email-force-code"
+              :disabled="emailBusy"
+              class="min-h-[44px] w-full touch-manipulation text-xs font-medium text-slate-500 hover:text-slate-700 disabled:opacity-50"
+              @click="submitEmail(true)"
+            >
+              Google not working? Email me a code instead
+            </button>
+          </div>
+
+          <form v-else-if="emailStage === 'set-password'" class="mt-3 space-y-3" @submit.prevent="submitNewPassword">
+            <p data-test="email-password-intro" class="rounded-lg bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
+              You're signed in. Set a password now and next time you can sign in with just your email
+              and password — no code to wait for.
+            </p>
+            <SetPasswordFields
+              v-model="newPassword"
+              v-model:confirm="confirmPassword"
+              :errors="passwordErrors"
+              :busy="emailBusy"
+              id-prefix="email-password"
+            />
+            <button
+              type="submit"
+              data-test="email-password-submit"
+              :disabled="emailBusy || !newPassword || !confirmPassword"
+              class="min-h-[44px] w-full touch-manipulation rounded-xl bg-blue-600 px-6 py-3 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+            >
+              {{ emailBusy ? 'Saving…' : 'Save password & continue' }}
+            </button>
+            <button
+              v-if="passwordMode === 'offered'"
+              type="button"
+              data-test="email-password-skip"
+              :disabled="emailBusy"
+              class="min-h-[44px] w-full touch-manipulation text-xs font-medium text-slate-500 hover:text-slate-700 disabled:opacity-50"
+              @click="finishEmailLogin"
+            >
+              Not now — keep using emailed codes
+            </button>
+          </form>
+
+          <form v-else class="mt-3 space-y-3" @submit.prevent="verifyEmailCode">
+            <EmailCodeStep
+              v-model="emailCode"
+              :email="email"
+              :dev-code="emailDevCode"
+              :error="emailCodeError"
+              :busy="emailBusy"
+              input-id="login-email-code"
+              @resend="submitEmail(true)"
+            />
+            <button
+              type="submit"
+              data-test="email-verify"
+              :disabled="emailBusy || !emailCode.trim()"
+              class="min-h-[44px] w-full touch-manipulation rounded-xl bg-blue-600 px-6 py-3 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+            >
+              {{ emailBusy ? 'Verifying…' : 'Verify & sign in' }}
+            </button>
+            <button
+              type="button"
+              data-test="email-restart"
+              class="min-h-[44px] w-full touch-manipulation text-xs font-medium text-slate-500 hover:text-slate-700"
+              @click="resetEmail"
+            >
+              Use a different email address
+            </button>
+          </form>
+
+          <p v-if="emailError" data-test="email-error" class="mt-3 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">
+            {{ emailError }}
+          </p>
+        </div>
+
         <p class="mt-6 text-center text-xs text-slate-400">
-          <!-- REPLACE: Link to your actual terms and privacy pages -->
           By signing in you agree to our
           <NuxtLink to="/terms" class="underline hover:text-slate-600">Terms</NuxtLink>
           and
           <NuxtLink to="/privacy" class="underline hover:text-slate-600">Privacy Policy</NuxtLink>.
         </p>
+        </div>
       </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import { apiErrorMessage, apiFieldErrors } from '~/utils/api-error'
+import { internalPathOr } from '~/utils/internal-path'
+import { usableEmail } from '~/utils/email-address'
+import { validatePasswordPair, type PasswordField } from '~/utils/password-policy'
+
+useHead({ title: 'Sign in' })
+
 const route = useRoute()
 
-const redirectParam = computed(() => {
-  const r = route.query.redirect as string | undefined
-  return r && r.startsWith('/') ? r : '/'
-})
+// Assigned to window.location after a successful sign-in, so it must not be able to leave
+// the site: '/login?redirect=//evil.com' is otherwise a ready-made phishing link.
+const redirectParam = computed(() => internalPathOr(route.query.redirect))
 
 const googleAuthHref = computed(() =>
   `/api/auth/google?redirect=${encodeURIComponent(redirectParam.value)}`,
@@ -59,6 +230,9 @@ const errorMessages: Record<string, string> = {
   userinfo_failed: 'Could not retrieve your Google profile. Please try again.',
   missing_profile: 'Your Google account is missing required information.',
   access_denied: 'Sign-in was cancelled. Please try again.',
+  state_mismatch: 'That sign-in link had expired or was opened in a different browser. Please try again.',
+  email_unverified: 'Google has not verified that email address yet. Verify it with Google, or sign in with an emailed code.',
+  account_disabled: 'This account has been disabled.',
 }
 
 const errorMessage = computed(() => {
@@ -66,4 +240,150 @@ const errorMessage = computed(() => {
   if (!error) return null
   return errorMessages[error] ?? 'Sign-in failed. Please try again.'
 })
+
+// Email login is progressive: the address alone decides the next step. An account with a
+// password gets 'signin'; anything else gets a mailed code, followed by 'set-password' so
+// the next visit can take the fast path.
+type EmailStage = 'entry' | 'google' | 'signin' | 'code' | 'set-password'
+type PasswordMode = 'required' | 'offered' | 'none'
+
+interface EmailRequestResponse {
+  mode: 'google' | 'code' | 'password'
+  authUrl?: string
+  devCode?: string
+}
+
+interface EmailVerifyResponse {
+  ok: boolean
+  password: { mode: PasswordMode }
+}
+
+const emailStage = ref<EmailStage>('entry')
+// A link to /login?email=… can pre-fill the address.
+const email = ref(usableEmail(typeof route.query.email === 'string' ? route.query.email : '') ?? '')
+const emailCode = ref('')
+const emailDevCode = ref('')
+const emailBusy = ref(false)
+const emailError = ref('')
+const emailCodeError = ref('')
+const googleHintHref = ref('')
+const signInPassword = ref('')
+const newPassword = ref('')
+const confirmPassword = ref('')
+const passwordErrors = ref<Partial<Record<PasswordField, string>>>({})
+const passwordMode = ref<PasswordMode>('required')
+
+function finishEmailLogin() {
+  // Full-page navigation (not SPA) so AppNav re-fetches the session and shows the
+  // signed-in state — matching the Google redirect flow.
+  window.location.href = redirectParam.value
+}
+
+async function signInWithPassword() {
+  emailError.value = ''
+  emailBusy.value = true
+  try {
+    await apiFetch('/api/auth/password/login', {
+      method: 'POST',
+      body: { email: email.value.trim(), password: signInPassword.value },
+    })
+    finishEmailLogin()
+  } catch (err: unknown) {
+    const fieldErrors = apiFieldErrors<'password' | 'email'>(err)
+    emailError.value = fieldErrors.password ?? fieldErrors.email
+      ?? apiErrorMessage(err, 'Could not sign you in. Please try again.')
+  } finally {
+    emailBusy.value = false
+  }
+}
+
+async function submitNewPassword() {
+  passwordErrors.value = {}
+  emailError.value = ''
+  const localErrors = validatePasswordPair(newPassword.value, confirmPassword.value, { email: email.value })
+  if (Object.keys(localErrors).length) {
+    passwordErrors.value = localErrors
+    return
+  }
+  emailBusy.value = true
+  try {
+    await apiFetch('/api/account/password', {
+      method: 'POST',
+      body: { password: newPassword.value, confirmPassword: confirmPassword.value },
+    })
+    finishEmailLogin()
+  } catch (err: unknown) {
+    const fieldErrors = apiFieldErrors<PasswordField>(err)
+    if (Object.keys(fieldErrors).length) passwordErrors.value = fieldErrors
+    else emailError.value = apiErrorMessage(err, 'Could not save your password. Please try again.')
+  } finally {
+    emailBusy.value = false
+  }
+}
+
+// force skips the Google-hosted check — used by the "Google not working" escape hatch and
+// by the resend button, so a domain re-check can't bounce someone mid-flow.
+async function submitEmail(force: boolean) {
+  emailError.value = ''
+  emailCodeError.value = ''
+  emailBusy.value = true
+  try {
+    const res = await apiFetch<EmailRequestResponse>('/api/auth/email/request', {
+      method: 'POST',
+      body: { email: email.value.trim(), force, redirect: redirectParam.value },
+    })
+    if (res.mode === 'google' && res.authUrl) {
+      googleHintHref.value = res.authUrl
+      emailStage.value = 'google'
+      window.location.href = res.authUrl
+      return
+    }
+    // The account already holds a password — nothing was mailed, so ask for it.
+    if (res.mode === 'password') {
+      emailStage.value = 'signin'
+      return
+    }
+    emailDevCode.value = res.devCode ?? ''
+    emailStage.value = 'code'
+  } catch (err: unknown) {
+    const fieldErrors = apiFieldErrors<'email'>(err)
+    emailError.value = fieldErrors.email ?? apiErrorMessage(err, 'Could not send the code. Please try again.')
+  } finally {
+    emailBusy.value = false
+  }
+}
+
+async function verifyEmailCode() {
+  emailError.value = ''
+  emailCodeError.value = ''
+  emailBusy.value = true
+  try {
+    const res = await apiFetch<EmailVerifyResponse>('/api/auth/email/verify', {
+      method: 'POST',
+      body: { email: email.value.trim(), code: emailCode.value.trim() },
+    })
+    passwordMode.value = res.password.mode
+    // Already has a password — nothing to ask for, go straight in.
+    if (res.password.mode === 'none') {
+      finishEmailLogin()
+      return
+    }
+    emailStage.value = 'set-password'
+  } catch (err: unknown) {
+    const fieldErrors = apiFieldErrors<'code' | 'email'>(err)
+    if (fieldErrors.code) emailCodeError.value = fieldErrors.code
+    else emailError.value = fieldErrors.email ?? apiErrorMessage(err, 'Could not verify the code. Please try again.')
+  } finally {
+    emailBusy.value = false
+  }
+}
+
+function resetEmail() {
+  emailStage.value = 'entry'
+  emailCode.value = ''
+  signInPassword.value = ''
+  emailError.value = ''
+  emailCodeError.value = ''
+  passwordErrors.value = {}
+}
 </script>

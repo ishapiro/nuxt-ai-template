@@ -4,7 +4,7 @@
 # REPLACE_APP_NAME: short slug, lowercase, hyphens only (e.g. "my-app")
 name = "REPLACE_APP_NAME"
 main = ".output/server/index.mjs"
-compatibility_date = "2025-01-20"
+compatibility_date = "2026-10-01"
 compatibility_flags = ["nodejs_compat"]
 workers_dev = true
 
@@ -25,6 +25,23 @@ directory = ".output/public"
 # you don't have a custom domain.
 [vars]
 NUXT_OAUTH_REDIRECT_ORIGIN = "https://REPLACE_YOUR_DOMAIN"
+# Production names itself. A deployment without NUXT_APP_ENV is treated as neither production
+# nor a developer machine (utils/app-env.ts).
+NUXT_APP_ENV = "production"
+# Sender for sign-in codes. Must be on a domain onboarded to Cloudflare Email Sending.
+NUXT_EMAIL_FROM = "no-reply@REPLACE_YOUR_DOMAIN"
+# Not secrets — but the API token is: `wrangler secret put NUXT_CLOUDFLARE_API_TOKEN`.
+# NUXT_CLOUDFLARE_ACCOUNT_ID = "REPLACE_ACCOUNT_ID"
+# NUXT_CLOUDFLARE_D1_DATABASE_ID = "REPLACE_DB_ID"
+
+# Secrets — never in this file. Set each once with `wrangler secret put <NAME>`:
+#   NUXT_GOOGLE_CLIENT_ID, NUXT_GOOGLE_CLIENT_SECRET, NUXT_SESSION_SECRET
+
+# Cloudflare Email Sending (README → Email backend). No API key: the binding is authorized by
+# this Worker's account. Under `wrangler dev` it is simulated (logged, not delivered); add
+# `remote = true` here temporarily to send real mail from local dev.
+[[send_email]]
+name = "EMAIL"
 
 # D1 Database
 # After running `wrangler d1 create app-db`, paste the database_id here.
@@ -45,20 +62,10 @@ enabled = true
 enabled = true
 invocation_logs = true
 
-# ─── Test environment ─────────────────────────────────────────────────────────
-# Run with: wrangler dev --env test --port 8788 --local
-# Before first use: wrangler d1 create app-db-test (capture the ID below)
-# [env.test]
-# name = "REPLACE_APP_NAME-test"
-# main = ".output/server/index.mjs"
+# ─── Named environments ───────────────────────────────────────────────────────
+# A named [env.*] block does NOT inherit bindings or vars from the top level. If you add
+# one (e.g. staging), repeat every binding — d1_databases, send_email, vars — or it will be
+# undefined there while working everywhere else.
 #
-# [env.test.assets]
-# directory = ".output/public"
-#
-# [[env.test.d1_databases]]
-# binding = "app_db"
-# database_name = "app-db-test"
-# database_id = "REPLACE_TEST_DB_ID"
-#
-# [env.test.vars]
-# NUXT_APP_ENV = "test"
+# The test suites need no environment here: npm run test:serve runs this same config on
+# port 8788 against a separate local database (.wrangler/test-state).

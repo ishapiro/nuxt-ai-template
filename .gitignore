@@ -33,3 +33,15 @@ Thumbs.db
 
 # TypeScript build info
 *.tsbuildinfo
+
+# Your real Wrangler config (copy wrangler.toml.example) — holds account-specific ids
+wrangler.toml
+
+# Database backups (npm run db:backup) — contain user data
+db-backups/
+
+# Test output
+test-results/
+playwright-report/
+tests/.last-run/
+tests/.run-lock

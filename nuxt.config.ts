@@ -1,10 +1,25 @@
+import { UNSET_APP_ENV } from './utils/app-env'
+
+const PERMISSIONS_POLICY = 'camera=(), microphone=(), geolocation=(), payment=(), usb=()'
+
 // https://nuxt.com/docs/api/configuration/nuxt-config
 export default defineNuxtConfig({
-  compatibilityDate: '2025-01-20',
+  compatibilityDate: '2026-10-01',
   devtools: { enabled: true },
-  modules: ['@nuxtjs/tailwindcss'],
+  // Tests are typechecked by ts-jest via tsconfig.test.json (which provides jest globals);
+  // exclude them from `nuxt typecheck` so its scope is app code only.
+  typescript: {
+    tsConfig: {
+      exclude: ['../tests'],
+    },
+  },
+  modules: ['@nuxtjs/tailwindcss', '@nuxt/eslint'],
+  // Default is hourly. A tab left open across a deploy runs the old bundle against the new API
+  // (plugins/build-update.client.ts reloads on the next navigation).
+  experimental: { checkOutdatedBuildInterval: 5 * 60 * 1000 },
   app: {
     head: {
+      htmlAttrs: { lang: 'en' },
       meta: [
         // REPLACE: Update with your app name and description
         { name: 'description', content: 'REPLACE_APP_DESCRIPTION' },
@@ -22,6 +37,21 @@ export default defineNuxtConfig({
     },
   },
   css: ['~/assets/css/main.css'],
+  routeRules: {
+    // Any JSON URL a page links to and a crawler follows anyway stays out of search results.
+    '/api/**': { headers: { 'X-Robots-Tag': 'noindex' } },
+    // No Content-Security-Policy by default: its host lists are app-specific (README → Security
+    // defaults explains how to add one).
+    '/**': {
+      headers: {
+        'X-Frame-Options': 'DENY',
+        'X-Content-Type-Options': 'nosniff',
+        'Referrer-Policy': 'strict-origin-when-cross-origin',
+        'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
+        'Permissions-Policy': PERMISSIONS_POLICY,
+      },
+    },
+  },
   runtimeConfig: {
     // The app's canonical origin for Google OAuth redirect_uri construction.
     // Set via NUXT_OAUTH_REDIRECT_ORIGIN in .dev.vars (local) and in wrangler.toml's
@@ -36,9 +66,24 @@ export default defineNuxtConfig({
     sessionSecret: '',
     // REPLACE: Change 'app_session' to something unique to your app (e.g. 'myapp_session')
     sessionCookieName: 'app_session',
-    sessionMaxAge: 60 * 60 * 24 * 7, // 7 days in seconds
-    // Set to 'development' in .dev.vars; leave blank (defaults to 'production') in prod
-    appEnv: 'production',
+    sessionMaxAge: 60 * 60 * 24 * 7, // 7 days in seconds; renewed on use (server/utils/session.ts)
+    // NUXT_APP_ENV: 'development' in .dev.vars, 'test' under test:serve, 'production' in
+    // wrangler.toml [vars]. A deployment that forgets it is treated as neither production nor a
+    // developer machine (utils/app-env.ts).
+    appEnv: UNSET_APP_ENV,
+    // REPLACE: the name used in email subjects and bodies.
+    appName: 'REPLACE_APP_NAME',
+    // NUXT_EMAIL_FROM: the verified sender for Cloudflare Email Sending, e.g. "no-reply@example.com".
+    emailFrom: '',
+    // NUXT_EMAIL_MOCK=true: log mail to the console instead of sending it. Honoured only on a
+    // developer machine (development/test); production always sends (server/utils/email.ts).
+    emailMock: false,
+    // NUXT_TEST_LOGIN_SECRET: enables /api/auth/test-login for the test suites. Local only.
+    testLoginSecret: '',
+    // Cloudflare analytics for /admin/database (README → Database Performance page). Optional.
+    cloudflareApiToken: '',
+    cloudflareAccountId: '',
+    cloudflareD1DatabaseId: '',
   },
   vite: {
     build: {

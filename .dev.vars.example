@@ -1,12 +1,14 @@
 # Copy this file to .dev.vars and fill in your values.
 # .dev.vars is gitignored — never commit it.
 # Wrangler reads this file automatically during local dev (npm run dev).
+# Full setup walkthrough: README → Authentication setup / Email backend.
 
-# Google OAuth credentials (from Google Cloud Console)
+# Google OAuth credentials (Google Cloud Console → APIs & Services → Credentials)
 NUXT_GOOGLE_CLIENT_ID=
 NUXT_GOOGLE_CLIENT_SECRET=
 
 # Random secret used to sign session JWTs — generate with: openssl rand -hex 32
+# Must be non-empty or every sign-in fails.
 NUXT_SESSION_SECRET=
 
 # Required if wrangler.toml has [[routes]] with custom_domain = true (the default
@@ -16,5 +18,23 @@ NUXT_SESSION_SECRET=
 # Safe to leave as-is even without a custom domain.
 NUXT_OAUTH_REDIRECT_ORIGIN=http://localhost:8787
 
-# Marks this as a development environment (used to enable dev-only features)
+# Marks this as a developer machine: enables test-login and returns sign-in codes in the
+# API response (devCode). Never set this on a deployed Worker.
 NUXT_APP_ENV=development
+
+# Email (Cloudflare Email Sending). The From address must be on a domain onboarded to
+# Email Sending. Locally, wrangler dev simulates the [[send_email]] binding (it logs the
+# message and saves it to a file) — nothing is delivered.
+NUXT_EMAIL_FROM=no-reply@example.com
+# true = skip the binding entirely and log mail to the console (development/test only).
+NUXT_EMAIL_MOCK=true
+
+# Enables POST /api/auth/test-login for the test suites (development/test only).
+# Generate with: openssl rand -hex 16
+NUXT_TEST_LOGIN_SECRET=
+
+# Optional: Cloudflare analytics for /admin/database (README → Database Performance page).
+# Token permissions: Account → Account Analytics: Read (and D1: Read for the exact file size).
+NUXT_CLOUDFLARE_API_TOKEN=
+NUXT_CLOUDFLARE_ACCOUNT_ID=
+NUXT_CLOUDFLARE_D1_DATABASE_ID=
