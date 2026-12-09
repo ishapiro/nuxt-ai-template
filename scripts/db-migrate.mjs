@@ -160,6 +160,8 @@ if (checkOnly) {
   process.exit(0)
 }
 
+let applied = 0
+
 // Ensure baseline runs first (idempotent — safe to re-run)
 const baselinePath = join(MIGRATIONS_DIR, BASELINE)
 
@@ -167,12 +169,12 @@ if (!appliedHashes.has(baselineHash)) {
   console.log(`[db-migrate] Applying baseline: ${BASELINE}`)
   runFile(baselinePath)
   appliedHashes.add(baselineHash)
+  applied++
 } else {
   console.log(`[db-migrate] Baseline already applied, skipping`)
 }
 
 // Apply remaining migrations in order
-let applied = 0
 for (const file of files) {
   if (file === BASELINE) continue
   const hash = file.replace('.sql', '')

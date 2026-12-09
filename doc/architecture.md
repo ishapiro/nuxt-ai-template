@@ -124,7 +124,9 @@ tested before a Google OAuth client exists. Likewise, nobody is routed to Google
 **Choosing the sign-in path from the address.** Google-hosted domains are detected by an MX lookup over
 DNS-over-HTTPS, which also catches Workspace domains. The result is cached in `email_domains`, so it costs one lookup per
 domain. Rows created by an emailed code or by an admin carry `google_sub = 'pending:<uuid>'` until a Google sign-in
-adopts them by email.
+adopts them by email. Only a `pending:` row is adopted. A row already linked to a different Google account is refused,
+because the same address with a new Google identity means the mailbox changed hands (a recycled Workspace address), and
+the new holder must not inherit the old account.
 
 **Replacing a forgotten password.** Changing a password needs the current one, so a stolen cookie can't become
 permanent ownership. The exception is a session that began with an emailed code in the last 15 minutes: that person
@@ -139,9 +141,12 @@ removing each other at the same moment would each see the other as the one remai
   site per hour, which bounds both brute force and the mail bill.
 - Passwords use PBKDF2-SHA256 at the Workers maximum iteration count.
 - The `password_events` ledger enforces per-address attempt limits and per-IP probe limits.
-- Those limits count recent rows and then insert one, so a burst of parallel requests can overshoot before the counts
-  catch up. They bound sustained guessing, not a single burst. Cloudflare rate-limiting rules on `/api/auth/*` are the
-  hard ceiling.
+- Every limit is enforced inside the statement that records the attempt (`INSERT … SELECT … WHERE count < max
+  RETURNING`). Counting first and inserting afterwards lets a burst of parallel requests all read the same count and
+  pass together. A password attempt is therefore written as a failure before the password is checked, and turned into
+  a success afterwards (`reservePasswordAttempt` / `settlePasswordAttempt`).
+- A code is tied to the browser that requested it by an `httpOnly` cookie (`browserNonce`). Without that, anyone who
+  knew an address could post five wrong guesses and use up the attempts on that person's code.
 - Both sign-in ledgers hold email and IP addresses and are pruned after 90 days, on about 1 in 100 sign-in requests.
 - `burnPasswordTime` makes a missing account take as long as a wrong password, so timing doesn't reveal which addresses
   have accounts.

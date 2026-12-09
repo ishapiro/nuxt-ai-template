@@ -5,6 +5,7 @@ import { useDb, type Db } from '~/server/utils/db'
 import { sendEmail } from '~/server/utils/email'
 import { escapeHtml, renderTransactionalEmail } from '~/server/utils/email-layout'
 import { getClientIp } from '~/server/utils/request-ip'
+import { secureCookie } from '~/server/utils/session'
 import { isLocalEnv } from '~/utils/app-env'
 
 // One-time email codes: the proof that whoever is signing in can read mail at the address.
@@ -94,21 +95,34 @@ export async function requestEmailCode(event: H3Event, email: string, purpose: V
     ...(ip ? [{ limit: 'ip' as const, where: eq(emailVerifications.ipAddress, ip), max: MAX_PER_IP_PER_HOUR }] : []),
     { limit: 'site', where: undefined, max: MAX_SITE_PER_HOUR },
   ]
-  for (const { limit, where, max } of limits) {
-    const count = await countSince(where)
-    if (count >= max) throw codeLimitError(limit, await retryAfterSeconds(where, count, max))
-  }
 
   const code = generateCode()
-  const now = new Date()
-  await db.insert(emailVerifications).values({
-    email: address,
-    purpose,
-    codeHash: await hashCode(normalizeCode(code)),
-    expiresAt: new Date(now.getTime() + CODE_TTL_MS),
-    ipAddress: ip,
-    createdAt: now,
-  })
+  const codeHash = await hashCode(normalizeCode(code))
+  const nonce = browserNonce(event, true)
+  const now = Date.now()
+  // Raw SQL binds values as given, so timestamps are converted to the Unix seconds the columns hold.
+  const nowSeconds = Math.floor(now / 1000)
+  const sinceSeconds = Math.floor(since.getTime() / 1000)
+  const expiresSeconds = Math.floor((now + CODE_TTL_MS) / 1000)
+
+  // The limits are part of the INSERT itself. Counting first and inserting after would let a
+  // burst of parallel requests all read the same count and pass together.
+  const inserted = await db.all<{ id: number }>(sql`
+    insert into email_verifications (email, purpose, code_hash, browser_nonce, expires_at, ip_address, created_at)
+    select ${address}, ${purpose}, ${codeHash}, ${nonce}, ${expiresSeconds}, ${ip}, ${nowSeconds}
+    where (select count(*) from email_verifications where email = ${address} and created_at > ${sinceSeconds}) < ${MAX_PER_EMAIL_PER_HOUR}
+      and (${ip} is null or (select count(*) from email_verifications where ip_address = ${ip} and created_at > ${sinceSeconds}) < ${MAX_PER_IP_PER_HOUR})
+      and (select count(*) from email_verifications where created_at > ${sinceSeconds}) < ${MAX_SITE_PER_HOUR}
+    returning id`)
+
+  if (!inserted.length) {
+    // Refused. Work out which limit it was, for the message and the wait time.
+    for (const { limit, where, max } of limits) {
+      const count = await countSince(where)
+      if (count >= max) throw codeLimitError(limit, await retryAfterSeconds(where, count, max))
+    }
+    throw codeLimitError('address', 60)
+  }
 
   const { appEnv, public: { appName } } = useRuntimeConfig(event)
   const name = String(appName)
@@ -130,12 +144,36 @@ export async function requestEmailCode(event: H3Event, email: string, purpose: V
   return isLocalEnv(appEnv) ? { devCode: code } : {}
 }
 
+// Ties a code to the browser that asked for it. Without this, anyone who knows an address could
+// post five wrong guesses and use up the attempts on that person's code. The value is not a
+// secret from its own browser; it only has to be something another browser does not have.
+const NONCE_COOKIE = 'app_code'
+const NONCE_MAX_AGE_SECONDS = 60 * 60
+
+export function browserNonce(event: H3Event, create = false): string | null {
+  const existing = getCookie(event, NONCE_COOKIE)
+  if (existing && /^[0-9a-f]{32}$/.test(existing)) return existing
+  if (!create) return null
+  const nonce = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('')
+  setCookie(event, NONCE_COOKIE, nonce, {
+    httpOnly: true,
+    secure: secureCookie(event),
+    sameSite: 'lax',
+    path: '/api/auth/email',
+    maxAge: NONCE_MAX_AGE_SECONDS,
+  })
+  return nonce
+}
+
 // Checks the submitted code and burns it. Call this immediately before the write it
 // authorizes — a consumed code can't be reused, so anything that can still fail belongs above
-// it, not below.
-export async function consumeEmailCode(db: Db, email: string, purpose: VerificationPurpose, code: string): Promise<void> {
+// it, not below. `nonce` is browserNonce(event): no cookie, no code to guess at.
+export async function consumeEmailCode(db: Db, email: string, purpose: VerificationPurpose, code: string, nonce: string | null): Promise<void> {
   const address = email.trim().toLowerCase()
   const now = new Date()
+  if (!nonce) {
+    throw createError({ statusCode: 400, message: 'No active code for that address. Request a new one.' })
+  }
 
   const [challenge] = await db
     .select()
@@ -143,6 +181,7 @@ export async function consumeEmailCode(db: Db, email: string, purpose: Verificat
     .where(and(
       eq(emailVerifications.email, address),
       eq(emailVerifications.purpose, purpose),
+      eq(emailVerifications.browserNonce, nonce),
       isNull(emailVerifications.consumedAt),
       gt(emailVerifications.expiresAt, now),
     ))

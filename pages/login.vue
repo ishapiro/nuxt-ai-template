@@ -235,6 +235,7 @@ const errorMessages: Record<string, string> = {
   state_mismatch: 'That sign-in link had expired or was opened in a different browser. Please try again.',
   email_unverified: 'Google has not verified that email address yet. Verify it with Google, or sign in with an emailed code.',
   account_disabled: 'This account has been disabled.',
+  google_account_changed: 'This email address is already linked to a different Google account. Sign in with an emailed code instead, or ask an administrator for help.',
   google_not_configured: 'Google sign-in is not set up for this site yet. Enter your email address below instead.',
 }
 

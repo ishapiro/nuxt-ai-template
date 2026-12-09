@@ -1,4 +1,5 @@
 import type { Config } from 'tailwindcss'
+import type { PluginUtils } from 'tailwindcss/types/config'
 import tailwindTypography from '@tailwindcss/typography'
 
 export default {
@@ -13,8 +14,7 @@ export default {
         content: '48rem',
         wide: '64rem',
       },
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      typography: (theme: (key: string) => any) => ({
+      typography: ({ theme }: PluginUtils) => ({
         DEFAULT: {
           css: {
             fontFamily: theme('fontFamily.sans').join(','),

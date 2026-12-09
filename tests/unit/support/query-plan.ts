@@ -87,6 +87,7 @@ function seedProductionShape(sqlite: Database.Database): void {
     email: `user${i % SEED_COUNTS.users}@example.com`,
     purpose: 'login',
     code_hash: `hash${i}`,
+    browser_nonce: `nonce${i % SEED_COUNTS.users}`,
     ip_address: `10.0.${i % 250}.1`,
     attempts: 0,
     expires_at: at(i, SEED_COUNTS.emailVerifications) + 900,

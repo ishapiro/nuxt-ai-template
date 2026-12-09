@@ -351,7 +351,8 @@ sign-in locally. Each links to its detailed section.
 | anything else | a 6-character **code** is emailed. A brand-new account then sets a password; an existing one is offered the chance |
 
 Google sign-in adopts an account created earlier by code or by an admin, matching on email, so a person never ends up
-with two accounts. Until `NUXT_GOOGLE_CLIENT_ID` is set, nobody is sent to Google and everyone signs in by code.
+with two accounts. An account already linked to one Google account is never handed to a different one: if a mailbox
+changes hands, the new holder is refused by Google sign-in and an admin decides what happens to the old account. Until `NUXT_GOOGLE_CLIENT_ID` is set, nobody is sent to Google and everyone signs in by code.
 
 **Forgotten password.** "Email me a code instead" signs the person in, and for the next 15 minutes the account page
 lets them choose a new password without the old one.
@@ -695,7 +696,7 @@ export const notes = sqliteTable('notes', {
 ])
 ```
 
-**2. The migration.** Hand-write `drizzle/migrations/0004_Notes.sql` (the next number in sequence), ending with the
+**2. The migration.** Hand-write `drizzle/migrations/0002_Notes.sql` (the next number in sequence), ending with the
 tracker insert, then run `npm run db:migrate`:
 
 ```sql
@@ -708,8 +709,8 @@ CREATE TABLE IF NOT EXISTS `notes` (
 CREATE INDEX IF NOT EXISTS `notes_user_created_idx` ON `notes` (`user_id`, `created_at`);
 
 INSERT INTO __drizzle_migrations (hash, created_at)
-SELECT '0004_Notes', (unixepoch() * 1000)
-WHERE NOT EXISTS (SELECT 1 FROM __drizzle_migrations WHERE hash = '0004_Notes');
+SELECT '0002_Notes', (unixepoch() * 1000)
+WHERE NOT EXISTS (SELECT 1 FROM __drizzle_migrations WHERE hash = '0002_Notes');
 ```
 
 **3. The API.** `server/api/notes/index.get.ts`: guarded, paged, with the count sharing the WHERE and an `id`
@@ -966,9 +967,12 @@ back to the console.
   Google Fonts hosts the template loads (`fonts.googleapis.com` for styles, `fonts.gstatic.com` for fonts), then
   enforce it once the reports are clean.
 - **Environment:** `NUXT_APP_ENV` must be set explicitly. Unset is neither production nor a developer machine.
-- **Known limits:** the sign-in rate limits count recent rows and then insert, so a burst of parallel requests can
-  overshoot a limit before the counts catch up. Put Cloudflare's rate-limiting rules in front of `/api/auth/*` for a
-  hard ceiling.
+- **Rate limits:** sign-in codes, password attempts and address lookups are each limited inside the same SQL statement
+  that records them, so a burst of parallel requests cannot slip past a limit. Per-IP limits need Cloudflare in front
+  (they read `CF-Connecting-IP`) and do nothing under `npm run dev`.
+- **Sign-in codes:** stored hashed, good for 15 minutes and 5 guesses, and tied to the browser that asked for them by an
+  `httpOnly` cookie. Nobody else can guess at a code or use up its attempts. The code must be typed into the same
+  browser that requested it; reading the email on another device is fine.
 
 ---
 

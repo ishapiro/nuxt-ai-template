@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm'
 import { users, type UserRole } from '~/server/utils/db/schema'
 import { isUniqueViolation } from '~/server/utils/db-errors'
-import { consumeEmailCode } from '~/server/utils/email-verification'
+import { browserNonce, consumeEmailCode } from '~/server/utils/email-verification'
 import { findUserByEmail, findUserCredentialByEmail } from '~/server/utils/user-lookup'
 import { createSession, setSessionCookie } from '~/server/utils/session'
 import { usableEmail } from '~/utils/email-address'
@@ -21,7 +21,7 @@ export default defineEventHandler(async (event) => {
   // Consumed before any user lookup, so every response to someone who does not hold the
   // code is one of consumeEmailCode's generic failures — this endpoint discloses nothing
   // about which addresses have accounts or what role they hold.
-  await consumeEmailCode(db, email, 'login', code)
+  await consumeEmailCode(db, email, 'login', code, browserNonce(event))
 
   const existing = await findUserCredentialByEmail(db, email)
 

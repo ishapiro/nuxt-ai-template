@@ -38,8 +38,6 @@ export const users = sqliteTable('users', {
   index('users_admin_idx').on(table.id).where(sql`${table.role} = 'admin'`),
 ])
 
-export type User = typeof users.$inferSelect
-
 // One-time sign-in codes. Only the SHA-256 of the code is stored.
 export const emailVerifications = sqliteTable('email_verifications', {
   id: integer('id').primaryKey({ autoIncrement: true }),
@@ -47,6 +45,9 @@ export const emailVerifications = sqliteTable('email_verifications', {
   // Plain TEXT with no SQL CHECK, so adding a purpose needs no migration.
   purpose: text('purpose', { enum: ['login'] }).notNull().default('login'),
   codeHash: text('code_hash').notNull(),
+  // Random value also held in an httpOnly cookie by the browser that asked for the code. A
+  // guess must present it, so nobody else can spend this code's attempts.
+  browserNonce: text('browser_nonce').notNull(),
   expiresAt: integer('expires_at', { mode: 'timestamp' }).notNull(),
   attempts: integer('attempts').notNull().default(0),
   ipAddress: text('ip_address'),
@@ -57,8 +58,6 @@ export const emailVerifications = sqliteTable('email_verifications', {
   index('email_verifications_ip_idx').on(table.ipAddress, table.createdAt),
   index('email_verifications_created_idx').on(table.createdAt),
 ])
-
-export type EmailVerification = typeof emailVerifications.$inferSelect
 
 // Which mail domains Google hosts, resolved by a DNS-over-HTTPS MX lookup and cached here
 // (server/utils/email-domain.ts).
@@ -113,8 +112,6 @@ export const errorLogs = sqliteTable('error_logs', {
   index('error_logs_source_created_idx').on(table.source, table.createdAt),
   index('error_logs_user_created_idx').on(table.userId, table.createdAt),
 ])
-
-export type ErrorLog = typeof errorLogs.$inferSelect
 
 // Small key/value store for app state that is not worth a table (server/utils/settings.ts).
 // Values are JSON text.

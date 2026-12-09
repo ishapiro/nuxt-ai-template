@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm'
 import { users } from '~/server/utils/db/schema'
 import { burnPasswordTime, verifyPassword } from '~/server/utils/password'
-import { assertPasswordAttemptsAllowed, pruneSignInLedgers, recordPasswordEvent } from '~/server/utils/password-events'
+import { pruneSignInLedgers, reservePasswordAttempt, settlePasswordAttempt } from '~/server/utils/password-events'
 import { findUserCredentialByEmail } from '~/server/utils/user-lookup'
 import { createSession, setSessionCookie } from '~/server/utils/session'
 import { usableEmail } from '~/utils/email-address'
@@ -27,23 +27,19 @@ export default defineEventHandler(async (event) => {
 
   const db = useDb(event)
 
-  // Before any lookup, so guesses at addresses that don't exist are throttled exactly like
-  // guesses at ones that do — the 429 must not be an oracle either.
-  await assertPasswordAttemptsAllowed(event, db, email)
-
   const user = await findUserCredentialByEmail(db, email)
+
+  // Every attempt is counted, for addresses that don't exist exactly like ones that do, so the
+  // 429 is not an oracle. It is recorded as a failure now and turned into a success below.
+  const attemptId = await reservePasswordAttempt(event, db, email, user?.id ?? null)
 
   if (!user || !user.passwordHash) {
     await burnPasswordTime()
-    await recordPasswordEvent(event, db, { email, kind: 'login_fail', userId: user?.id ?? null })
     throw genericFailure()
   }
 
   const { ok, rehashed } = await verifyPassword(password, user.passwordHash)
-  if (!ok) {
-    await recordPasswordEvent(event, db, { email, kind: 'login_fail', userId: user.id })
-    throw genericFailure()
-  }
+  if (!ok) throw genericFailure()
 
   // Only past this line is anything disclosed about the account — and by now the caller has
   // proven the password, so these messages are not an enumeration oracle.
@@ -55,7 +51,7 @@ export default defineEventHandler(async (event) => {
     .set({ lastLoginAt: new Date(), ...(rehashed ? { passwordHash: rehashed } : {}) })
     .where(eq(users.id, user.id))
 
-  await recordPasswordEvent(event, db, { email, kind: 'login_ok', userId: user.id })
+  await settlePasswordAttempt(db, attemptId, 'login_ok')
 
   const { sessionSecret, sessionCookieName, sessionMaxAge } = useRuntimeConfig(event)
   const token = await createSession(

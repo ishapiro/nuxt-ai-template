@@ -1,6 +1,6 @@
 import { isGoogleHostedEmail } from '~/server/utils/email-domain'
 import { requestEmailCode } from '~/server/utils/email-verification'
-import { assertProbesAllowed, pruneSignInLedgers, recordPasswordEvent } from '~/server/utils/password-events'
+import { pruneSignInLedgers, recordProbe } from '~/server/utils/password-events'
 import { findUserCredentialByEmail } from '~/server/utils/user-lookup'
 import { usableEmail } from '~/utils/email-address'
 import { internalPathOr } from '~/utils/internal-path'
@@ -27,15 +27,12 @@ export default defineEventHandler(async (event) => {
 
   const db = useDb(event)
 
-  // Checked before any branching, so the limit is uniform and a 429 doesn't itself hint at
-  // which branch the caller would have got.
-  await assertProbesAllowed(event, db)
-
   const existing = await findUserCredentialByEmail(db, email)
 
-  // Recorded for every call, whatever the outcome, so the ledger carries no record of which
-  // branch was taken — it exists to count lookups, not to profile them.
-  await recordPasswordEvent(event, db, { email, kind: 'probe', userId: existing?.id ?? null })
+  // Counted (and refused when over the limit) before any branching, so a 429 doesn't hint at
+  // which branch the caller would have got, and recorded whatever the outcome — the ledger
+  // exists to count lookups, not to profile them.
+  await recordProbe(event, db, email, existing?.id ?? null)
 
   // force means "just mail me a code, whatever else you were going to suggest" — it is what
   // both escape hatches and the resend button send.

@@ -57,16 +57,27 @@ const SCENARIOS: Scenario[] = [
   {
     name: 'password attempt limits',
     run: async (p) => {
-      const { assertPasswordAttemptsAllowed, assertProbesAllowed } = await import('~/server/utils/password-events')
+      const { reservePasswordAttempt, recordProbe } = await import('~/server/utils/password-events')
       const event = fakeEvent('/api/auth/password/login') as never
-      await assertPasswordAttemptsAllowed(event, p.db, 'user42@example.com').catch(() => {})
-      await assertProbesAllowed(event, p.db).catch(() => {})
+      await reservePasswordAttempt(event, p.db, 'user42@example.com', 42).catch(() => {})
+      await recordProbe(event, p.db, 'user42@example.com', 42).catch(() => {})
     },
     uses: ['password_events_email_idx', 'password_events_ip_idx'],
   },
   {
+    name: 'email code request limits',
+    run: async () => {
+      // The browser already holds a nonce cookie, so no cookie needs setting. The send that
+      // follows the insert has no mail binding here and fails; only the insert is under test.
+      const event = fakeEvent('/api/auth/email/request')
+      event.node.req.headers.cookie = `app_code=${'0'.repeat(32)}`
+      await (await import('~/server/utils/email-verification')).requestEmailCode(event as never, 'user42@example.com', 'login').catch(() => {})
+    },
+    uses: ['email_verifications_email_idx', 'email_verifications_ip_idx', 'email_verifications_created_idx'],
+  },
+  {
     name: 'email code check',
-    run: async (p) => (await import('~/server/utils/email-verification')).consumeEmailCode(p.db, 'user42@example.com', 'login', 'ABCDEF').catch(() => {}),
+    run: async (p) => (await import('~/server/utils/email-verification')).consumeEmailCode(p.db, 'user42@example.com', 'login', 'ABCDEF', 'nonce42').catch(() => {}),
     uses: ['email_verifications_email_idx'],
   },
 ]

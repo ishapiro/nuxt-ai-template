@@ -1,7 +1,7 @@
 import { eq, sql } from 'drizzle-orm'
 import { users } from '~/server/utils/db/schema'
 import { hashPassword, verifyPassword } from '~/server/utils/password'
-import { assertPasswordAttemptsAllowed, recordPasswordEvent } from '~/server/utils/password-events'
+import { recordPasswordEvent, reservePasswordAttempt, settlePasswordAttempt } from '~/server/utils/password-events'
 import { requireSession } from '~/server/utils/auth'
 import { createSession, setSessionCookie, signedInRecently } from '~/server/utils/session'
 import { PASSWORD_MESSAGES, validatePasswordPair } from '~/utils/password-policy'
@@ -33,10 +33,11 @@ export default defineEventHandler(async (event) => {
     if (!current) {
       throw createError({ statusCode: 422, data: { errors: { currentPassword: PASSWORD_MESSAGES.currentRequired } } })
     }
-    await assertPasswordAttemptsAllowed(event, db, email)
+    // Counted like a sign-in attempt, so a stolen cookie can't be used to guess without limit.
+    const attemptId = await reservePasswordAttempt(event, db, email, user.id)
     const { ok } = await verifyPassword(current, user.passwordHash)
-    if (!ok) {
-      await recordPasswordEvent(event, db, { email, kind: 'login_fail', userId: user.id })
+    if (ok) await settlePasswordAttempt(db, attemptId, 'discard')
+    else {
       throw createError({ statusCode: 422, data: { errors: { currentPassword: PASSWORD_MESSAGES.currentWrong } } })
     }
   } else if (!user.passwordHash && !signedInRecently(session)) {

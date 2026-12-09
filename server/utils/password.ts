@@ -62,7 +62,7 @@ async function derive(plain: string, salt: Uint8Array, iterations: number): Prom
 }
 
 // Self-describing so the parameters can be raised later without a migration:
-// pbkdf2-sha256$v=1$i=210000$<salt>$<hash>
+// pbkdf2-sha256$v=1$i=100000$<salt>$<hash>
 function encode(params: HashParams, salt: Uint8Array, hash: Uint8Array): string {
   return `${params.algo}$v=${params.version}$i=${params.iterations}$${toBase64Url(salt)}$${toBase64Url(hash)}`
 }

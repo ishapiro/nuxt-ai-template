@@ -73,8 +73,9 @@ export async function verifySession(
 ): Promise<SessionPayload | null> {
   try {
     const { payload } = await jwtVerify(token, getSecret(secret), { algorithms: ['HS256'], audience: SESSION_AUDIENCE })
-    const raw = payload as unknown as Omit<SessionPayload, 'sub' | 'ver'> & { sub: string; ver?: number }
-    return { ...raw, sub: Number(raw.sub), ver: Number(raw.ver ?? 0) }
+    const raw = payload as unknown as Omit<SessionPayload, 'sub'> & { sub: string }
+    if (typeof raw.ver !== 'number') return null
+    return { ...raw, sub: Number(raw.sub) }
   } catch {
     return null
   }

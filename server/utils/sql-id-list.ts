@@ -8,7 +8,3 @@ import type { SQLiteColumn } from 'drizzle-orm/sqlite-core'
 export function inIdList(column: SQLiteColumn, ids: readonly number[]): SQL {
   return sql`${column} in (select value from json_each(${JSON.stringify(ids)}))`
 }
-
-export function inTextList(column: SQLiteColumn, values: readonly string[]): SQL {
-  return sql`${column} in (select value from json_each(${JSON.stringify(values)}))`
-}

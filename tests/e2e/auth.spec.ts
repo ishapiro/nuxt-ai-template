@@ -47,6 +47,60 @@ test.describe('sign-in and account', () => {
     await expect(page.getByTestId('account-password-current')).toHaveCount(0)
   })
 
+  test('a person renames themselves, changes their password and signs in with it', async ({ page }) => {
+    const email = `e2e-pw-${Date.now()}@example.test`
+    const first = 'correct horse battery'
+    const second = 'another horse battery'
+    await page.goto('/login')
+    await page.getByTestId('email-input').fill(email)
+    await page.getByTestId('email-continue').click()
+    const code = (await page.getByTestId('email-dev-code').locator('span').innerText()).trim()
+    await page.getByTestId('email-code-input').fill(code)
+    await page.getByTestId('email-verify').click()
+    await page.getByTestId('email-password-new').fill(first)
+    await page.getByTestId('email-password-confirm').fill(first)
+    await page.getByTestId('email-password-submit').click()
+    await expect(page).not.toHaveURL(/\/login/)
+
+    // Sign in again with the password, so changing it asks for the current one.
+    await page.goto('/api/auth/logout')
+    await page.goto('/login')
+    await page.getByTestId('email-input').fill(email)
+    await page.getByTestId('email-continue').click()
+    await page.getByTestId('email-password-input').fill(first)
+    await page.getByTestId('email-signin').click()
+    await expect(page).not.toHaveURL(/\/login/)
+
+    await page.goto('/account')
+    await page.getByTestId('account-name').fill('Renamed Person')
+    await page.getByTestId('account-name-save').click()
+    await expect(page.getByTestId('account-name-message')).toBeVisible()
+
+    // A wrong current password is refused beside the field.
+    await page.getByTestId('account-password-current').fill('not the password')
+    await page.getByTestId('account-password-new').fill(second)
+    await page.getByTestId('account-password-confirm').fill(second)
+    await page.getByTestId('account-password-save').click()
+    await expect(page.getByTestId('account-password-current-error')).toBeVisible()
+
+    await page.getByTestId('account-password-current').fill(first)
+    await page.getByTestId('account-password-new').fill(second)
+    await page.getByTestId('account-password-confirm').fill(second)
+    await page.getByTestId('account-password-save').click()
+    await expect(page.getByTestId('account-password-success')).toBeVisible()
+
+    // The name survived a reload, and the new password signs in.
+    await page.reload()
+    await expect(page.getByTestId('account-name')).toHaveValue('Renamed Person')
+    await page.getByTestId('account-sign-out').click()
+    await page.goto('/login')
+    await page.getByTestId('email-input').fill(email)
+    await page.getByTestId('email-continue').click()
+    await page.getByTestId('email-password-input').fill(second)
+    await page.getByTestId('email-signin').click()
+    await expect(page).not.toHaveURL(/\/login/)
+  })
+
   test('the account page shows the signed-in user', async ({ userCtx }) => {
     const page = await userCtx.newPage()
     await page.goto('/account')

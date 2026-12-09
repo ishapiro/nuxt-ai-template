@@ -4,7 +4,7 @@ const PAYLOAD_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
 
 // Rejects an oversized request before its handler parses it. Limits: server/utils/body-limits.ts.
 export default defineEventHandler(async (event) => {
-  const limit = bodyLimitFor(event.method, getRequestURL(event).pathname)
+  const limit = bodyLimitFor(getRequestURL(event).pathname)
   if (limit === null) return
 
   const header = getRequestHeader(event, 'content-length')

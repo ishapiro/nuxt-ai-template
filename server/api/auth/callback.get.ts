@@ -120,6 +120,11 @@ export default defineEventHandler(async (event) => {
       if (invited.deletedAt || invited.disabledAt) {
         return sendRedirect(event, '/login?error=account_disabled')
       }
+      // Only a placeholder is replaced. A row already tied to a different Google account means the
+      // address changed hands (a recycled Workspace mailbox), and the new holder must not inherit it.
+      if (!invited.googleSub.startsWith('pending:')) {
+        return sendRedirect(event, '/login?error=google_account_changed')
+      }
       account = invited
       await db.update(users).set({ googleSub, name: invited.name ?? name, lastLoginAt: now }).where(eq(users.id, invited.id))
     } else {
